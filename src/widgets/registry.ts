@@ -2,6 +2,28 @@ import { WidgetConfig } from './types';
 import { createWidgetPresentation } from './presentation';
 
 export const WIDGET_REGISTRY: Record<string, WidgetConfig> = {
+  details: {
+    id: 'details',
+    displayName: 'Details',
+    icon: 'Info',
+    shortcut: '',
+    singleton: true,
+    category: 'Trading',
+    presentation: createWidgetPresentation('utility', {
+      branding: { iconKey: 'Info', tone: 'neutral' },
+    }),
+  },
+  activity: {
+    id: 'activity',
+    displayName: 'Activity',
+    icon: 'ShoppingBag',
+    shortcut: '',
+    singleton: true,
+    category: 'Trading',
+    presentation: createWidgetPresentation('table', {
+      branding: { iconKey: 'ShoppingBag', tone: 'neutral' },
+    }),
+  },
   watchlist: {
     id: 'watchlist',
     displayName: 'Watchlist',

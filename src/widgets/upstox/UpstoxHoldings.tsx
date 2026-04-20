@@ -27,7 +27,7 @@ const toNumber = (value: unknown, fallback = 0) => {
 const UpstoxHoldings: React.FC = () => {
     const rawHoldings = useUpstoxStore((s) => s.holdings);
     const prices = useUpstoxStore((s) => s.prices);
-    const { openOrderModal, openHoldingDetails } = useLayoutStore();
+    const { openOrderModal, openHoldingDetails, setDetailsItem } = useLayoutStore();
     const { setSelectedSymbol } = useSelectionStore();
     const { openContextMenu } = useContextMenuStore();
     const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
@@ -178,7 +178,7 @@ const UpstoxHoldings: React.FC = () => {
                         isVisible={hoveredIndex === idx}
                         onBuy={() => handleAction(item, 'BUY')}
                         onSell={() => handleAction(item, 'SELL')}
-                        onInfo={() => openHoldingDetails(item.raw)}
+                        onInfo={() => { openHoldingDetails(item.raw); setDetailsItem({ type: 'holding', data: item.raw }); }}
                     />
                 </div>
             )

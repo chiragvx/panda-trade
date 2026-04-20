@@ -146,7 +146,8 @@ export const OrderEntryWidget: React.FC<OrderWidgetProps> = ({ node }) => {
                 addToast(res.errors?.[0]?.message || 'REJECTED', 'error');
             }
         } catch (err: any) {
-            addToast(err.message, 'error');
+            console.error('[OrderEntry] 403 response body:', err.response?.data);
+            addToast(err.response?.data?.errors?.[0]?.message || err.response?.data?.message || err.message, 'error');
         } finally {
             setExecuting(false);
         }

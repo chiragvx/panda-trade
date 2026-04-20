@@ -1,10 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useUpstoxStore } from '../../store/useUpstoxStore';
 import { upstoxApi } from '../../services/upstoxApi';
-import { RefreshCw, ShoppingBag, Clock, Tag, ArrowUpCircle, ArrowDownCircle } from 'lucide-react';
-import { 
-  COLOR, 
-  TYPE, 
+import { RefreshCw, ShoppingBag, Clock, LineChart, Pencil, XCircle, Info, Activity, MoreHorizontal } from 'lucide-react';
+import {
+  COLOR,
+  TYPE,
   BORDER,
   SPACE,
   Text,
@@ -12,18 +12,85 @@ import {
   StatusBanner,
   DataTable,
   EmptyState,
-  HoverActions,
   Badge,
   Price
 } from '../../ds';
 import { useSelectionStore, useLayoutStore } from '../../store/useStore';
 import { buildSymbolFromFeed, getDisplayTicker } from '../../utils/liveSymbols';
+import { useToastStore } from '../../components/ToastContainer';
+
+interface OrderMenuProps {
+  order: any;
+  isOpen: boolean;
+  onClose: () => void;
+  onOpenChart: () => void;
+  onModify: () => void;
+  onCancel: () => void;
+  onSymbolInfo: () => void;
+  onOrderStatus: () => void;
+}
+
+const OrderContextMenu: React.FC<OrderMenuProps> = ({ order, isOpen, onClose, onOpenChart, onModify, onCancel, onSymbolInfo, onOrderStatus }) => {
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) onClose();
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  const isCancellable = ['open', 'put order req received', 'trigger pending', 'after market order req received'].includes(order.status?.toLowerCase());
+
+  const menuItemStyle: React.CSSProperties = {
+    display: 'flex', alignItems: 'center', gap: '10px',
+    padding: '8px 14px', cursor: 'pointer', whiteSpace: 'nowrap',
+    fontSize: '13px', fontWeight: 500, color: COLOR.text.primary,
+    transition: 'background 0.1s',
+  };
+
+  const items = [
+    { icon: <LineChart size={14} strokeWidth={1.75} />, label: 'Open Chart', action: onOpenChart },
+    { icon: <Pencil size={14} strokeWidth={1.75} />, label: 'Modify', action: onModify, disabled: !isCancellable },
+    { icon: <XCircle size={14} strokeWidth={1.75} />, label: 'Cancel', action: onCancel, disabled: !isCancellable, danger: true },
+    { icon: <Info size={14} strokeWidth={1.75} />, label: 'Symbol Info', action: onSymbolInfo },
+    { icon: <Activity size={14} strokeWidth={1.75} />, label: 'Order Status', action: onOrderStatus },
+  ];
+
+  return (
+    <div ref={menuRef} style={{
+      position: 'absolute', right: 0, top: '100%', zIndex: 9999,
+      background: '#1a1a1a', border: `1px solid ${COLOR.bg.subtle}`,
+      borderRadius: '6px', padding: '4px 0', minWidth: '170px',
+      boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
+    }}>
+      {items.map((item) => (
+        <div
+          key={item.label}
+          style={{ ...menuItemStyle, opacity: item.disabled ? 0.35 : 1, color: item.danger ? COLOR.semantic.down : COLOR.text.primary, pointerEvents: item.disabled ? 'none' : 'auto' }}
+          onMouseEnter={e => { if (!item.disabled) (e.currentTarget as HTMLElement).style.background = 'rgba(255,255,255,0.06)'; }}
+          onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'transparent'; }}
+          onMouseDown={e => { e.stopPropagation(); if (!item.disabled) { item.action(); onClose(); } }}
+        >
+          {item.icon}
+          <span>{item.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+};
 
 const UpstoxOrders: React.FC = () => {
     const { accessToken, status, prices, instrumentMeta } = useUpstoxStore();
     const { setSelectedSymbol } = useSelectionStore();
-    const { openOrderModal } = useLayoutStore();
+    const { openOrderModal, openModifyModal, openOrderDetails } = useLayoutStore();
+    const { addToast } = useToastStore();
     const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+    const [openMenuIndex, setOpenMenuIndex] = useState<number | null>(null);
     const [orders, setOrders] = useState<any[]>([]);
     const [loading, setLoading] = useState(false);
     const [sortCol, setSortCol] = useState<string | null>(null);
@@ -84,9 +151,28 @@ const UpstoxOrders: React.FC = () => {
         setSelectedSymbol(symbol);
     };
 
-    const handleAction = (order: any, type: 'BUY' | 'SELL') => {
+    const handleOpenChart = (order: any) => {
         handleSelect(order);
-        setTimeout(() => openOrderModal(type), 0);
+    };
+
+    const handleModify = (order: any) => {
+        handleSelect(order);
+        setTimeout(() => openModifyModal(order), 0);
+    };
+
+    const handleCancel = async (order: any) => {
+        if (!accessToken) return;
+        try {
+            await upstoxApi.cancelOrder(accessToken, order.order_id || order.id);
+            addToast('CANCEL REQUEST SENT', 'info');
+            setTimeout(fetchOrders, 500);
+        } catch {
+            addToast('CANCEL FAILED', 'error');
+        }
+    };
+
+    const handleOrderStatus = (order: any) => {
+        openOrderDetails(order);
     };
 
     const columns = [
@@ -155,13 +241,13 @@ const UpstoxOrders: React.FC = () => {
             key: 'status',
             label: 'Status',
             align: 'right' as const,
-            width: 140,
+            width: 160,
             sortable: true,
             render: (val: string, item: any, idx: number) => (
-                <div style={{ position: 'relative', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}
+                <div style={{ position: 'relative', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px' }}
                      onMouseEnter={() => setHoveredIndex(idx)}
-                     onMouseLeave={() => setHoveredIndex(null)}>
-                    
+                     onMouseLeave={() => { setHoveredIndex(null); }}>
+
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <div style={{ width: '4px', height: '12px', background: COLOR.semantic[getStatusColor(val) as keyof typeof COLOR.semantic] }} />
                         <Text weight="bold" color={getStatusColor(val) as any} size="xs" style={{ letterSpacing: '0.05em' }}>
@@ -169,11 +255,34 @@ const UpstoxOrders: React.FC = () => {
                         </Text>
                     </div>
 
-                    <HoverActions 
-                        isVisible={hoveredIndex === idx}
-                        onBuy={() => handleAction(item, 'BUY')}
-                        onSell={() => handleAction(item, 'SELL')}
-                    />
+                    {(hoveredIndex === idx || openMenuIndex === idx) && (
+                        <div style={{ position: 'relative' }}>
+                            <button
+                                onMouseDown={e => { e.stopPropagation(); setOpenMenuIndex(openMenuIndex === idx ? null : idx); }}
+                                style={{
+                                    background: openMenuIndex === idx ? 'rgba(255,255,255,0.1)' : 'transparent',
+                                    border: `1px solid ${COLOR.bg.subtle}`,
+                                    borderRadius: '4px',
+                                    color: COLOR.text.muted,
+                                    cursor: 'pointer',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                    width: '22px', height: '22px', padding: 0,
+                                }}
+                            >
+                                <MoreHorizontal size={13} />
+                            </button>
+                            <OrderContextMenu
+                                order={item}
+                                isOpen={openMenuIndex === idx}
+                                onClose={() => setOpenMenuIndex(null)}
+                                onOpenChart={() => handleOpenChart(item)}
+                                onModify={() => handleModify(item)}
+                                onCancel={() => handleCancel(item)}
+                                onSymbolInfo={() => handleSelect(item)}
+                                onOrderStatus={() => handleOrderStatus(item)}
+                            />
+                        </div>
+                    )}
                 </div>
             )
         }

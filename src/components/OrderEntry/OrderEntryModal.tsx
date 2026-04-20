@@ -184,7 +184,8 @@ export const OrderEntryModal: React.FC = () => {
         }
       }
     } catch (err: any) {
-      addToast(`NETWORK ERROR: ${err.response?.data?.errors?.[0]?.message || 'Broker gateway timeout'}`, 'error');
+      console.error('[OrderEntry] 403 response body:', err.response?.data);
+      addToast(`NETWORK ERROR: ${err.response?.data?.errors?.[0]?.message || err.response?.data?.message || 'Broker gateway timeout'}`, 'error');
     } finally {
       setExecuting(false);
     }

@@ -20,6 +20,8 @@ import {
   PortfolioWidget 
 } from './widgets/Other/Widgets';
 import UpstoxHoldings from './widgets/upstox/UpstoxHoldings';
+import ActivityWidget from './widgets/upstox/ActivityWidget';
+import DetailsWidget from './widgets/upstox/DetailsWidget';
 import { IndicesWidget } from './widgets/Other/IndicesWidget';
 import { OIGraphWidget } from './widgets/Other/OIGraphWidget';
 import { TechnicalsWidget } from './widgets/Other/TechnicalsWidget';
@@ -60,6 +62,8 @@ const renderWidget = (id: string, node: TabNode) => {
         case 'watchlist': return <WatchlistWidget />;
         case 'chart': return <ChartWidget />;
         case 'holdings': return <UpstoxHoldings />;
+        case 'activity': return <ActivityWidget />;
+        case 'details': return <DetailsWidget />;
         case 'orderEntry': return <OrderEntryWidget node={node} />;
         case 'trending': return <TrendingWidget />;
         case 'positions': return <PositionsWidget />;

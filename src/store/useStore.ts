@@ -11,6 +11,9 @@ export const useSelectionStore = create<SelectionStore>((set) => ({
   setSelectedSymbol: (symbol) => set({ selectedSymbol: symbol }),
 }));
 
+export type DetailsItemType = 'order' | 'position' | 'holding';
+export interface DetailsItem { type: DetailsItemType; data: any; }
+
 interface LayoutStore {
   pinnedTabsets: Record<string, boolean>;
   activeTabsetId: string | null;
@@ -19,12 +22,15 @@ interface LayoutStore {
   editingOrder: any | null;
   viewingOrder: any | null;
   viewingHolding: any | null;
+  detailsItem: DetailsItem | null;
   togglePin: (tabsetId: string) => void;
   setActiveTabsetId: (id: string | null) => void;
   openOrderModal: (mode: 'BUY' | 'SELL') => void;
   openModifyModal: (order: any) => void;
   openOrderDetails: (order: any) => void;
   openHoldingDetails: (holding: any) => void;
+  openPositionDetails: (position: any) => void;
+  setDetailsItem: (item: DetailsItem | null) => void;
   closeOrderModal: () => void;
 }
 
@@ -43,6 +49,15 @@ export const useLayoutStore = create<LayoutStore>((set) => ({
   editingOrder: null,
   viewingOrder: null,
   viewingHolding: null,
+  detailsItem: null,
+  setDetailsItem: (item) => {
+    set({ detailsItem: item });
+    if (item) (window as any).targetWidget?.('details', 'Details');
+  },
+  openPositionDetails: (position) => {
+    set({ detailsItem: { type: 'position', data: position } });
+    (window as any).targetWidget?.('details', 'Details');
+  },
   openOrderModal: (mode) => {
     set({ isOrderModalOpen: true, orderMode: mode, editingOrder: null, viewingOrder: null, viewingHolding: null });
     (window as any).targetWidget?.('orderEntry', 'ORDER_ENTRY');
@@ -51,8 +66,14 @@ export const useLayoutStore = create<LayoutStore>((set) => ({
     set({ isOrderModalOpen: true, orderMode: order.side, editingOrder: order, viewingOrder: null, viewingHolding: null });
     (window as any).targetWidget?.('orderEntry', 'ORDER_MODIFICATION');
   },
-  openOrderDetails: (order) => set({ isOrderModalOpen: true, viewingOrder: order, editingOrder: null, viewingHolding: null }),
-  openHoldingDetails: (holding) => set({ isOrderModalOpen: true, viewingHolding: holding, editingOrder: null, viewingOrder: null }),
+  openOrderDetails: (order) => {
+    set({ detailsItem: { type: 'order', data: order } });
+    (window as any).targetWidget?.('details', 'Details');
+  },
+  openHoldingDetails: (holding) => {
+    set({ detailsItem: { type: 'holding', data: holding } });
+    (window as any).targetWidget?.('details', 'Details');
+  },
   closeOrderModal: () => set({ isOrderModalOpen: false, editingOrder: null, viewingOrder: null, viewingHolding: null }),
 }));
 

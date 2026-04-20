@@ -8,9 +8,8 @@ import { Badge } from '../../ds/components/Badge';
 import { Select } from '../../ds';
 import { buildSymbolFromFeed, getDisplayTicker } from '../../utils/liveSymbols';
 import { useToastStore } from '../../components/ToastContainer';
-import { useContextMenuStore, ContextMenuOption } from '../../store/useContextMenuStore';
 import { upstoxApi } from '../../services/upstoxApi';
-import { Info, X, Edit2, Play, Pause, ChevronUp, ChevronDown, RefreshCcw, Trash2, BarChart3, Trash, ShoppingBag, Wallet } from 'lucide-react';
+import { Info, X, Edit2, Play, Pause, ChevronUp, ChevronDown, Trash2, BarChart3, Trash, ShoppingBag, Wallet } from 'lucide-react';
 import { HoverActions } from '../../ds/components/HoverActions';
 import { Tooltip } from '../../ds/components/Tooltip';
 import { EmptyState } from '../../ds/components/EmptyState';
@@ -145,6 +144,9 @@ export const PositionsWidget: React.FC = () => {
   const positions = useUpstoxStore((s) => s.positions);
   const prices = useUpstoxStore((s) => s.prices);
   const instrumentMeta = useUpstoxStore((s) => s.instrumentMeta);
+  const { openOrderModal, openPositionDetails } = useLayoutStore();
+  const { setSelectedSymbol } = useSelectionStore();
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   const normalizedPositions = useMemo(
     () =>
@@ -156,21 +158,8 @@ export const PositionsWidget: React.FC = () => {
         const pnl = toNumber(p?.pnl, (ltp - avgPrice) * quantity);
         const rawSymbol = String(p?.trading_symbol || p?.tradingsymbol || p?.symbol || '');
         const meta = instrumentMeta[instrumentKey];
-        const symbol = getDisplayTicker({
-          ticker: meta?.ticker || rawSymbol,
-          name: meta?.name || p?.name,
-          instrumentKey,
-          fallback: '--',
-        }) || '--';
-
-        return {
-          id: String(p?.instrument_token || `${symbol}-${index}`),
-          symbol,
-          quantity,
-          avgPrice,
-          ltp,
-          pnl,
-        };
+        const symbol = getDisplayTicker({ ticker: meta?.ticker || rawSymbol, name: meta?.name || p?.name, instrumentKey, fallback: '--' }) || '--';
+        return { id: String(p?.instrument_token || `${symbol}-${index}`), symbol, quantity, avgPrice, ltp, pnl, instrumentKey, raw: p };
       }),
     [instrumentMeta, positions, prices]
   );
@@ -181,42 +170,51 @@ export const PositionsWidget: React.FC = () => {
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: COLOR.bg.base }}>
       {normalizedPositions.length === 0 ? (
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <EmptyState 
-                icon={<Wallet size={48} color={COLOR.text.muted} strokeWidth={1} />} 
-                message="No active positions" 
-                subMessage="Your open trades and P&L will appear here after execution."
-            />
+          <EmptyState icon={<Wallet size={48} color={COLOR.text.muted} strokeWidth={1} />} message="No active positions" subMessage="Your open trades and P&L will appear here after execution." />
         </div>
       ) : (
         <>
-            <div style={{ display: 'flex', height: ROW_HEIGHT.header, background: COLOR.bg.surface, borderBottom: BORDER.standard, flexShrink: 0 }}>
-                <ColHdr label="Symbol" flex />
-                <ColHdr label="Qty" w={40} align="right" />
-                <ColHdr label="Avg" w={64} align="right" />
-                <ColHdr label="LTP" w={64} align="right" />
-                <ColHdr label="PnL" w={80} align="right" />
-            </div>
-            <div style={{ flex: 1, overflowY: 'auto' }}>
-                {normalizedPositions.map((p) => {
-                    const pct = p.avgPrice ? ((p.ltp - p.avgPrice) / p.avgPrice) * 100 : 0;
-                    return (
-                    <div key={p.id} style={{ display: 'flex', alignItems: 'center', height: ROW_HEIGHT.relaxed, borderBottom: BORDER.standard, paddingLeft: '8px' }}>
-                        <span style={{ flex: 1, fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm, fontWeight: TYPE.weight.medium, color: COLOR.text.primary,  }}>{p.symbol}</span>
-                        <span style={{ width: '40px', textAlign: 'right', paddingRight: '6px', fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm, color: COLOR.text.secondary }}>{p.quantity}</span>
-                        <span style={{ width: '64px', textAlign: 'right', paddingRight: '6px', fontFamily: TYPE.family.mono, fontSize: TYPE.size.xs, color: COLOR.text.muted }}>{p.avgPrice.toFixed(2)}</span>
-                        <span style={{ width: '64px', textAlign: 'right', paddingRight: '6px', fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm, color: COLOR.text.primary }}>{p.ltp.toFixed(2)}</span>
-                        <div style={{ width: '80px', textAlign: 'right', paddingRight: '6px', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-                        <Change value={p.pnl} format="absolute" size="sm" />
-                        <Change value={pct} format="percent" size="xs" />
-                        </div>
-                    </div>
-                    );
-                })}
-            </div>
-            <div style={{ height: '32px', padding: '0 12px', background: COLOR.bg.surface, borderTop: BORDER.strong, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text size="xs" color="muted" weight="bold" style={{ letterSpacing: '0.05em' }}>Total PnL</Text>
-                <Change value={totalPnl} format="absolute" size="sm" weight="bold" />
-            </div>
+          <div style={{ display: 'flex', height: ROW_HEIGHT.header, background: COLOR.bg.surface, borderBottom: BORDER.standard, flexShrink: 0 }}>
+            <ColHdr label="Symbol" flex />
+            <ColHdr label="Qty" w={40} align="right" />
+            <ColHdr label="Avg" w={64} align="right" />
+            <ColHdr label="LTP" w={64} align="right" />
+            <ColHdr label="PnL" w={96} align="right" />
+          </div>
+          <div style={{ flex: 1, overflowY: 'auto' }}>
+            {normalizedPositions.map((p) => {
+              const pct = p.avgPrice ? ((p.ltp - p.avgPrice) / p.avgPrice) * 100 : 0;
+              const isHovered = hoveredId === p.id;
+              return (
+                <div
+                  key={p.id}
+                  style={{ display: 'flex', alignItems: 'center', height: ROW_HEIGHT.relaxed, borderBottom: BORDER.standard, paddingLeft: '8px', position: 'relative', background: isHovered ? COLOR.interactive.hover : 'transparent', transition: 'background 80ms' }}
+                  onMouseEnter={() => setHoveredId(p.id)}
+                  onMouseLeave={() => setHoveredId(null)}
+                >
+                  <span style={{ flex: 1, fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm, fontWeight: TYPE.weight.medium, color: COLOR.text.primary }}>{p.symbol}</span>
+                  <span style={{ width: '40px', textAlign: 'right', paddingRight: '6px', fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm, color: COLOR.text.secondary }}>{p.quantity}</span>
+                  <span style={{ width: '64px', textAlign: 'right', paddingRight: '6px', fontFamily: TYPE.family.mono, fontSize: TYPE.size.xs, color: COLOR.text.muted }}>{p.avgPrice.toFixed(2)}</span>
+                  <span style={{ width: '64px', textAlign: 'right', paddingRight: '6px', fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm, color: COLOR.text.primary }}>{p.ltp.toFixed(2)}</span>
+                  <div style={{ width: '96px', textAlign: 'right', paddingRight: '6px', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+                    <Change value={p.pnl} format="absolute" size="sm" />
+                    <Change value={pct} format="percent" size="xs" />
+                  </div>
+                  <div style={{ width: 80, minWidth: 80 }} />
+                  <HoverActions
+                    isVisible={isHovered}
+                    onInfo={() => openPositionDetails(p.raw)}
+                    onBuy={() => { setSelectedSymbol({ ticker: p.symbol, instrument_key: p.instrumentKey } as any); setTimeout(() => openOrderModal('BUY'), 0); }}
+                    onSell={() => { setSelectedSymbol({ ticker: p.symbol, instrument_key: p.instrumentKey } as any); setTimeout(() => openOrderModal('SELL'), 0); }}
+                  />
+                </div>
+              );
+            })}
+          </div>
+          <div style={{ height: '32px', padding: '0 12px', background: COLOR.bg.surface, borderTop: BORDER.strong, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text size="xs" color="muted" weight="bold" style={{ letterSpacing: '0.05em' }}>Total PnL</Text>
+            <Change value={totalPnl} format="absolute" size="sm" weight="bold" />
+          </div>
         </>
       )}
     </div>
@@ -236,64 +234,34 @@ const OrdersRow: React.FC<{ order: any }> = ({ order }) => {
   const [hovered, setHovered] = useState(false);
   const { openModifyModal, openOrderDetails, openOrderModal } = useLayoutStore();
   const { setSelectedSymbol } = useSelectionStore();
-  const { openContextMenu } = useContextMenuStore();
-  const { accessToken } = useUpstoxStore();
+  const { accessToken, prices, instrumentMeta } = useUpstoxStore();
   const { addToast } = useToastStore();
 
-  const handleCancel = async (e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
+  const raw = order.raw || {};
+  const isCancellable = ['OPEN', 'PENDING', 'PUT ORDER REQ RECEIVED', 'TRIGGER PENDING', 'AFTER MARKET ORDER REQ RECEIVED'].includes(order.status);
+
+  const resolveSymbol = () => {
+    const key = String(raw.instrument_token || '');
+    const meta = instrumentMeta[key] || { ticker: order.symbol, name: order.symbol, exchange: raw.exchange };
+    return buildSymbolFromFeed(key, prices[key], meta);
+  };
+
+  const handleCancel = async (e: React.MouseEvent) => {
+    e.stopPropagation();
     if (!accessToken) return;
     try {
       const res = await upstoxApi.cancelOrder(accessToken, order.id);
-      if (res.status === 'success') {
-        addToast(`CANCELLED ORDER: ${order.id}`, 'info');
-      } else {
-        addToast(`CANCEL FAILED: ${res.errors?.[0]?.message}`, 'error');
-      }
+      if (res.status === 'success') addToast('CANCEL REQUEST SENT', 'info');
+      else addToast(`CANCEL FAILED: ${res.errors?.[0]?.message}`, 'error');
     } catch (err: any) {
-        addToast(`ERROR: ${err.response?.data?.errors?.[0]?.message || 'Service unavailable'}`, 'error');
+      addToast(`ERROR: ${err.response?.data?.errors?.[0]?.message || 'Service unavailable'}`, 'error');
     }
-  };
-
-  const isPending = order.status === 'PENDING' || order.status === 'OPEN' || order.status === 'PUT_ORDER_REQ_RECEIVED';
-
-  const handleRightClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    const options: ContextMenuOption[] = [
-        { 
-            label: 'VIEW DETAILS', 
-            icon: <Info size={14} />, 
-            variant: 'muted' as const,
-            onClick: () => { openOrderDetails(order); } 
-        },
-        { 
-            label: 'ORDER AGAIN', 
-            icon: <RefreshCcw size={14} />, 
-            variant: 'primary' as const,
-            onClick: () => { 
-                setSelectedSymbol({ ticker: order.symbol, instrument_key: order.instrument_key } as any);
-                setTimeout(() => openOrderModal(order.side as any), 0);
-            } 
-        }
-    ];
-
-    if (isPending) {
-        options.unshift({ 
-            label: 'CANCEL ORDER', 
-            icon: <X size={14} />, 
-            variant: 'danger' as const,
-            onClick: () => { handleCancel(); } 
-        });
-    }
-
-    openContextMenu(e.clientX, e.clientY, options);
   };
 
   return (
     <div
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      onContextMenu={handleRightClick}
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -308,17 +276,10 @@ const OrdersRow: React.FC<{ order: any }> = ({ order }) => {
       <div style={{ width: 60, minWidth: 60, paddingLeft: '12px', fontFamily: TYPE.family.mono, fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.bold }}>
         {order.time}
       </div>
-      <div style={{ 
-        width: 130, 
-        minWidth: 130, 
-        padding: '0 12px', 
-        fontFamily: TYPE.family.mono, 
-        fontSize: TYPE.size.sm, 
-        fontWeight: 'bold', 
-        color: COLOR.text.primary, 
-        position: 'sticky', 
-        left: 0, 
-        zIndex: 10,
+      <div style={{
+        width: 130, minWidth: 130, padding: '0 12px',
+        fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm, fontWeight: 'bold', color: COLOR.text.primary,
+        position: 'sticky', left: 0, zIndex: 10,
         background: hovered ? COLOR.interactive.hover : COLOR.bg.base,
         borderRight: BORDER.standard
       }}>
@@ -336,31 +297,21 @@ const OrdersRow: React.FC<{ order: any }> = ({ order }) => {
       <div style={{ width: 150, minWidth: 150, textAlign: 'right', paddingRight: '12px' }}>
         <Badge label={order.status} variant={order.statusVariant} />
       </div>
-      
-      {/* Spacer to prevent content being buried under sticky right buttons */}
+
+      {/* Spacer so HoverActions don't overlap badge */}
       <div style={{ width: 100, minWidth: 100 }} />
 
-      <HoverActions 
+      <HoverActions
         isVisible={hovered}
         onInfo={() => openOrderDetails(order)}
-        onChart={() => {
-            setSelectedSymbol({ ticker: order.symbol, instrument_key: order.instrument_key } as any);
-            if ((window as any).targetWidget) (window as any).targetWidget('chart');
-        }}
-        onBuy={() => {
-            setSelectedSymbol({ ticker: order.symbol, instrument_key: order.instrument_key } as any);
-            setTimeout(() => openOrderModal('BUY'), 0);
-        }}
-        onSell={() => {
-            setSelectedSymbol({ ticker: order.symbol, instrument_key: order.instrument_key } as any);
-            setTimeout(() => openOrderModal('SELL'), 0);
-        }}
-        extraActions={isPending && (
-            <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); openModifyModal(order); }} style={{ padding: '0 4px', color: COLOR.text.primary }} title="Modify">
-                <Edit2 size={14} />
-            </Button>
-        )}
-        onDelete={isPending ? handleCancel : undefined}
+        onBuy={() => { setSelectedSymbol(resolveSymbol()); setTimeout(() => openOrderModal('BUY'), 0); }}
+        onSell={() => { setSelectedSymbol(resolveSymbol()); setTimeout(() => openOrderModal('SELL'), 0); }}
+        extraActions={isCancellable ? (
+          <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); openModifyModal(order); }} style={{ padding: '0 4px', color: COLOR.text.primary }} title="Modify">
+            <Edit2 size={14} />
+          </Button>
+        ) : undefined}
+        onDelete={isCancellable ? handleCancel : undefined}
       />
     </div>
   );
