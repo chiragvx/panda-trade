@@ -78,8 +78,7 @@ const ActivityWidget: React.FC = () => {
     }) || '--';
 
   // ─── cancel order ────────────────────────────────────────────────────
-  const handleCancel = async (e: React.MouseEvent, orderId: string) => {
-    e.stopPropagation();
+  const handleCancel = async (orderId: string) => {
     if (!accessToken) return;
     try {
       const res = await upstoxApi.cancelOrder(accessToken, orderId);
@@ -186,7 +185,7 @@ const ActivityWidget: React.FC = () => {
                   <Edit2 size={13} />
                 </Button>
               ) : undefined}
-              onDelete={isCancellable ? (e) => handleCancel(e, item.order_id) : undefined}
+              onDelete={isCancellable ? () => { void handleCancel(item.order_id); } : undefined}
             />
           </div>
         );

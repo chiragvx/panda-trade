@@ -8,7 +8,7 @@ export const WIDGET_REGISTRY: Record<string, WidgetConfig> = {
     icon: 'Info',
     shortcut: '',
     singleton: true,
-    category: 'Trading',
+    category: 'Tools',
     presentation: createWidgetPresentation('utility', {
       branding: { iconKey: 'Info', tone: 'neutral' },
     }),
@@ -19,7 +19,7 @@ export const WIDGET_REGISTRY: Record<string, WidgetConfig> = {
     icon: 'ShoppingBag',
     shortcut: '',
     singleton: true,
-    category: 'Trading',
+    category: 'Tools',
     presentation: createWidgetPresentation('table', {
       branding: { iconKey: 'ShoppingBag', tone: 'neutral' },
     }),

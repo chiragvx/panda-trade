@@ -246,8 +246,7 @@ const OrdersRow: React.FC<{ order: any }> = ({ order }) => {
     return buildSymbolFromFeed(key, prices[key], meta);
   };
 
-  const handleCancel = async (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleCancel = async () => {
     if (!accessToken) return;
     try {
       const res = await upstoxApi.cancelOrder(accessToken, order.id);
@@ -311,7 +310,7 @@ const OrdersRow: React.FC<{ order: any }> = ({ order }) => {
             <Edit2 size={14} />
           </Button>
         ) : undefined}
-        onDelete={isCancellable ? handleCancel : undefined}
+        onDelete={isCancellable ? () => { void handleCancel(); } : undefined}
       />
     </div>
   );
