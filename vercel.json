@@ -13,10 +13,6 @@
       "destination": "https://aeroapi.flightaware.com/aeroapi/:path*"
     },
     {
-      "source": "/api/worldbank/:path*",
-      "destination": "https://data360api.worldbank.org/data360/:path*"
-    },
-    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
