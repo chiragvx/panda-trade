@@ -20,10 +20,6 @@ const INDEX_ITEMS = [
   { sym: 'BANK NIFTY', key: 'NSE_INDEX|Nifty Bank' },
   { sym: 'FINNIFTY', key: 'NSE_INDEX|Nifty Fin Service' },
   { sym: 'INDIA VIX', key: 'NSE_INDEX|India VIX' },
-  { sym: 'GOLD', key: 'MCX_FO|GOLD24JUNFUT' },
-  { sym: 'SILVER', key: 'MCX_FO|SILVER24JULBIT' },
-  { sym: 'CRUDE OIL', key: 'MCX_FO|CRUDEOIL24MAYFUT' },
-  { sym: 'DOW JONES', key: 'NYSE|DJI' },
 ];
 
 export const TopBar: React.FC<TopBarProps> = ({ model }) => {
