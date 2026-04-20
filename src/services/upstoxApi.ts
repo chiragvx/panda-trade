@@ -72,6 +72,7 @@ const queueSearchRequest = <T>(fn: () => Promise<T>): Promise<T> => {
 const authHeaders = (token: string) => ({
   Authorization: `Bearer ${token}`,
   Accept: 'application/json',
+  'Api-Version': '2.0',
 });
 
 const guardedRequest = async <T>(
