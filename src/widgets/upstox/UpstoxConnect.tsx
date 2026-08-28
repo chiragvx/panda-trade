@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useUpstoxStore } from '../../store/useUpstoxStore';
-import { ShieldCheck, ShieldAlert, Key, Globe, LogIn, ExternalLink, HelpCircle, Lock } from 'lucide-react';
-import { COLOR, TYPE, BORDER, SPACE } from '../../ds/tokens';
+import { ShieldCheck, ShieldAlert, Key, Globe, LogIn, ExternalLink, Lock } from 'lucide-react';
+import { GroupBox, Frame } from 'react95';
+import { COLOR, TYPE, SPACE, WidgetShell, Button, Input, FormField } from '../../ds';
 
 const UpstoxConnect: React.FC = () => {
     const { apiKey, apiSecret, accessToken, status, isSandbox, setCredentials, logout, toggleSandbox } = useUpstoxStore();
@@ -33,216 +34,90 @@ const UpstoxConnect: React.FC = () => {
 
     const config = statusMap[status];
 
-    const inputStyle: React.CSSProperties = {
-        width: '100%',
-        background: COLOR.bg.surface,
-        border: BORDER.standard,
-        padding: '8px 10px',
-        fontSize: TYPE.size.md,
-        fontFamily: TYPE.family.mono,
-        color: COLOR.text.primary,
-        outline: 'none',
-        borderRadius: 0,
-    };
-
-    const labelStyle: React.CSSProperties = {
-        fontSize: TYPE.size.xs,
-        fontWeight: TYPE.weight.bold,
-        color: COLOR.text.secondary,
-        
-        letterSpacing: TYPE.letterSpacing.caps,
-        display: 'flex',
-        alignItems: 'center',
-        gap: '6px',
-        marginBottom: '6px',
-    };
-
     return (
-        <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: COLOR.bg.base, padding: SPACE[4], fontFamily: TYPE.family.mono }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACE[6] }}>
+        <WidgetShell style={{ padding: SPACE[4], gap: SPACE[4], overflowY: 'auto' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: SPACE[2], marginBottom: SPACE[4] }}>
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted,  letterSpacing: TYPE.letterSpacing.caps, marginBottom: '2px' }}>Broker Configuration</span>
-                    <h2 style={{ fontSize: TYPE.size.xl, fontWeight: TYPE.weight.bold, color: COLOR.text.primary, margin: 0 }}>UPSTOX TERMINAL BRIDGE</h2>
+                    <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, letterSpacing: TYPE.letterSpacing.caps, marginBottom: '2px' }}>Broker Configuration</span>
+                    <h2 style={{ fontSize: TYPE.size.xl, fontWeight: TYPE.weight.bold, color: COLOR.text.primary, margin: 0 }}>Upstox Terminal Bridge</h2>
                 </div>
-                <div style={{ 
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    gap: '8px', 
-                    padding: '4px 12px', 
-                    border: `1px solid ${config.color}40`,
-                    background: COLOR.bg.surface,
-                    color: config.color,
-                    fontSize: TYPE.size.xs,
-                    fontWeight: TYPE.weight.bold,
-                    letterSpacing: TYPE.letterSpacing.caps
-                }}>
-                    <config.icon size={12} />
-                    {config.label}
-                </div>
+                <Frame variant="status" style={{ display: 'flex', alignItems: 'center', gap: SPACE[2], padding: '4px 12px' }}>
+                    <config.icon size={12} color={config.color} />
+                    <span style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.bold, color: config.color, letterSpacing: TYPE.letterSpacing.caps }}>
+                        {config.label}
+                    </span>
+                </Frame>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: SPACE[6], flex: 1 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: SPACE[4], flex: 1, minHeight: 0 }}>
                 {/* Credentials */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: SPACE[4] }}>
-                    <div>
-                        <label style={labelStyle}><Key size={12} /> API KEY</label>
-                        <input 
-                            type="text" 
-                            value={tempKey}
-                            onChange={(e) => setTempKey(e.target.value)}
-                            style={inputStyle}
-                            placeholder="Client ID / API Key"
-                        />
-                    </div>
+                <GroupBox label="Credentials" style={{ display: 'flex', flexDirection: 'column', gap: SPACE[3] }}>
+                    <FormField label={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Key size={12} /> API Key</span>}>
+                        <Input value={tempKey} onChange={(e) => setTempKey(e.target.value)} placeholder="Client ID / API Key" />
+                    </FormField>
 
-                    <div>
-                        <label style={labelStyle}><Lock size={12} /> API SECRET</label>
-                        <input 
-                            type="password" 
-                            value={tempSecret}
-                            onChange={(e) => setTempSecret(e.target.value)}
-                            style={inputStyle}
-                            placeholder="••••••••••••••••"
-                        />
-                    </div>
+                    <FormField label={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Lock size={12} /> API Secret</span>}>
+                        <Input type="password" value={tempSecret} onChange={(e) => setTempSecret(e.target.value)} placeholder="••••••••••••••••" />
+                    </FormField>
 
-                    <div>
-                        <label style={labelStyle}><Globe size={12} /> REDIRECT URL</label>
-                        <input 
-                            type="text" 
-                            value={redirectUrl}
-                            onChange={(e) => setRedirectUrl(e.target.value)}
-                            style={{ ...inputStyle, color: COLOR.text.muted, fontSize: TYPE.size.xs }}
-                        />
-                    </div>
+                    <FormField label={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Globe size={12} /> Redirect URL</span>}>
+                        <Input value={redirectUrl} onChange={(e) => setRedirectUrl(e.target.value)} style={{ color: COLOR.text.muted, fontSize: TYPE.size.xs }} />
+                    </FormField>
 
-                    <div style={{ marginTop: SPACE[2] }}>
-                        <button 
-                            onClick={handleSave}
-                            disabled={isSaving}
-                            style={{ 
-                                width: '100%',
-                                height: '32px',
-                                background: COLOR.bg.elevated,
-                                border: BORDER.standard,
-                                color: COLOR.text.primary,
-                                fontSize: TYPE.size.xs,
-                                fontWeight: TYPE.weight.bold,
-                                
-                                letterSpacing: TYPE.letterSpacing.wide,
-                                cursor: 'pointer',
-                                transition: 'all 0.1s'
-                            }}
-                            className="hover:bg-bg-overlay"
-                        >
-                            {isSaving ? 'UPDATING...' : 'STORE CREDENTIALS'}
-                        </button>
-                    </div>
-                </div>
+                    <Button variant="filled" disabled={isSaving} onClick={handleSave} style={{ width: '100%', marginTop: SPACE[1] }}>
+                        {isSaving ? 'Updating...' : 'Store Credentials'}
+                    </Button>
+                </GroupBox>
 
                 {/* Session Control */}
-                <div style={{ 
-                    background: COLOR.bg.surface, 
-                    border: BORDER.standard, 
-                    padding: SPACE[4], 
-                    display: 'flex', 
-                    flexDirection: 'column', 
-                    alignItems: 'center', 
-                    justifyContent: 'center',
-                    textAlign: 'center'
-                }}>
-                    <div style={{ 
-                        width: '48px', 
-                        height: '48px', 
-                        border: BORDER.standard, 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        justifyContent: 'center',
-                        marginBottom: SPACE[4],
-                        color: COLOR.semantic.info
-                    }}>
+                <GroupBox label="Session Control" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: SPACE[3] }}>
+                    <Frame variant="field" style={{ width: 48, height: 48, display: 'flex', alignItems: 'center', justifyContent: 'center', color: COLOR.semantic.info }}>
                         <LogIn size={24} />
-                    </div>
-                    
-                    <div style={{ marginBottom: SPACE[6] }}>
-                        <h4 style={{ fontSize: TYPE.size.sm, fontWeight: TYPE.weight.bold, color: COLOR.text.primary, margin: '0 0 8px 0',  }}>Session Management</h4>
+                    </Frame>
+
+                    <div>
+                        <div style={{ fontSize: TYPE.size.sm, fontWeight: TYPE.weight.bold, color: COLOR.text.primary, marginBottom: SPACE[1] }}>Session Management</div>
                         <p style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, lineHeight: '1.5', margin: 0, maxWidth: '240px' }}>
                             Auth required every 24h as per SEBI regulations. Ensure API Key is saved before connecting.
                         </p>
                     </div>
 
                     <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: SPACE[2] }}>
-                         <button 
-                            onClick={handleLogin}
-                            style={{ 
-                                width: '100%',
-                                height: '40px',
-                                background: COLOR.semantic.info,
-                                color: COLOR.text.inverse,
-                                border: 'none',
-                                fontSize: TYPE.size.sm,
-                                fontWeight: TYPE.weight.bold,
-                                letterSpacing: TYPE.letterSpacing.caps,
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: '8px'
-                            }}
-                            className="hover:opacity-90"
-                        >
-                            INITIATE AUTH <ExternalLink size={14} />
-                        </button>
+                        <Button variant="accent" onClick={handleLogin} style={{ width: '100%' }}>
+                            Initiate Auth <ExternalLink size={14} style={{ marginLeft: 8 }} />
+                        </Button>
 
-                        <button 
+                        <Button
+                            variant={isSandbox ? 'primary' : 'secondary'}
                             onClick={() => toggleSandbox(!isSandbox)}
-                            style={{ 
-                                width: '100%',
-                                height: '32px',
-                                background: isSandbox ? `${COLOR.semantic.warning}20` : COLOR.bg.elevated,
-                                border: isSandbox ? `1px solid ${COLOR.semantic.warning}` : BORDER.standard,
-                                color: isSandbox ? COLOR.semantic.warning : COLOR.text.muted,
-                                fontSize: TYPE.size.xs,
-                                fontWeight: TYPE.weight.bold,
-                                cursor: 'pointer',
-                                
-                            }}
+                            style={{ width: '100%', color: isSandbox ? COLOR.semantic.warning : undefined }}
                         >
-                            {isSandbox ? 'SANDBOX ACTIVE' : 'SWITCH TO SANDBOX'}
-                        </button>
+                            {isSandbox ? 'Sandbox Active' : 'Switch to Sandbox'}
+                        </Button>
 
                         {accessToken && (
-                            <button 
-                                onClick={logout}
-                                style={{ 
-                                    background: 'none',
-                                    border: 'none',
-                                    color: COLOR.semantic.down,
-                                    fontSize: TYPE.size.xs,
-                                    fontWeight: TYPE.weight.bold,
-                                    
-                                    marginTop: SPACE[4],
-                                    cursor: 'pointer',
-                                    textDecoration: 'underline'
-                                }}
-                            >
-                               Terminate Connection
-                            </button>
+                            <Button variant="danger" size="sm" onClick={logout} style={{ width: '100%', marginTop: SPACE[2] }}>
+                                Terminate Connection
+                            </Button>
                         )}
                     </div>
-                </div>
+                </GroupBox>
             </div>
 
-            <div style={{ marginTop: 'auto', paddingTop: SPACE[4], borderTop: BORDER.standard, display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: TYPE.size.xs }}>
-                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: COLOR.text.muted }}>
-                    <Lock size={10} style={{ color: COLOR.semantic.up }} />
-                    SECURE LOCAL DATA STORE
-                 </div>
-                 <a href="https://account.upstox.com/developer/apps" target="_blank" style={{ color: COLOR.semantic.info, textDecoration: 'none', fontWeight: TYPE.weight.bold }}>
-                    API DASHBOARD <ExternalLink size={10} style={{ verticalAlign: 'middle', marginLeft: '4px' }} />
-                 </a>
-            </div>
-        </div>
+            <Frame variant="status" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: SPACE[2], padding: '4px 8px', marginTop: SPACE[4] }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: SPACE[2], color: COLOR.text.muted, fontSize: TYPE.size.xs }}>
+                    <Lock size={10} color={COLOR.semantic.up} /> Secure Local Data Store
+                </span>
+                <a
+                    href="https://account.upstox.com/developer/apps"
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ color: COLOR.semantic.info, textDecoration: 'none', fontWeight: TYPE.weight.bold, fontSize: TYPE.size.xs, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                >
+                    API Dashboard <ExternalLink size={10} />
+                </a>
+            </Frame>
+        </WidgetShell>
     );
 };
 

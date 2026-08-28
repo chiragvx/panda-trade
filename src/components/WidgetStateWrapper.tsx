@@ -1,6 +1,7 @@
 import React from 'react';
-import { ShieldAlert, Database, WifiOff } from 'lucide-react';
-import { COLOR, TYPE, BORDER, SPACE } from '../ds/tokens';
+import { WifiOff } from 'lucide-react';
+import { Frame } from 'react95';
+import { COLOR, TYPE, SPACE } from '../ds/tokens';
 import { useUpstoxStore } from '../store/useUpstoxStore';
 
 interface WidgetStateWrapperProps {
@@ -39,42 +40,40 @@ export const WidgetStateWrapper: React.FC<WidgetStateWrapperProps> = ({ children
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        background: COLOR.bg.base,
-        gap: '16px',
-        padding: '24px',
+        background: COLOR.bg.surface,
+        gap: SPACE[4],
+        padding: SPACE[6],
         textAlign: 'center'
       }}>
-        <div style={{
-          width: '48px',
-          height: '48px',
-          borderRadius: '50%',
-          background: `${COLOR.semantic.down}15`,
+        <Frame variant="field" style={{
+          width: '3rem',
+          height: '3rem',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          color: COLOR.semantic.down
+          color: COLOR.semantic.danger,
+          flexShrink: 0,
         }}>
           <WifiOff size={24} />
-        </div>
+        </Frame>
         <div>
-          <div style={{ 
-            fontSize: TYPE.size.xs, 
-            fontWeight: TYPE.weight.black, 
-            color: COLOR.text.primary, 
+          <div style={{
+            fontSize: TYPE.size.xs,
+            fontWeight: TYPE.weight.black,
+            color: COLOR.text.primary,
             letterSpacing: TYPE.letterSpacing.caps,
             marginBottom: '4px',
-            fontFamily: TYPE.family.mono 
           }}>
-            CONNECTION_LOST
+            Connection Lost
           </div>
-          <div style={{ 
-            fontSize: TYPE.size.xs, 
+          <div style={{
+            fontSize: TYPE.size.xs,
             color: COLOR.text.muted,
             lineHeight: '1.4',
             maxWidth: '220px',
             fontWeight: TYPE.weight.bold
           }}>
-            BROKER_SESSION_TERMINATED. ACTIVATE_GATEWAY_TO_RESUME_SYNC.
+            Broker session terminated. Reconnect to resume live sync.
           </div>
         </div>
       </div>

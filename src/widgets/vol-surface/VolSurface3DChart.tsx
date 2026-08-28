@@ -3,7 +3,8 @@ import { Canvas } from '@react-three/fiber';
 import { OrbitControls, PerspectiveCamera, Grid, Center, GizmoHelper, GizmoViewport } from '@react-three/drei';
 import * as THREE from 'three';
 import { SurfacePoint } from './useVolSurfaceData';
-import { COLOR, TYPE } from '../../ds/tokens';
+import { useSettingsStore } from '../../store/useSettingsStore';
+import { getTheme } from '../../react95/themes';
 
 interface VolSurface3DChartProps {
   data: SurfacePoint[];
@@ -92,8 +93,14 @@ const Surface: React.FC<{ data: SurfacePoint[], side: string, wireframe: boolean
 };
 
 export const VolSurface3DChart: React.FC<VolSurface3DChartProps> = ({ data, optionSide, isWireframe }) => {
+  // @react-three/drei's <Grid> hands these straight to THREE.Color, which — like any
+  // WebGL/canvas API — cannot resolve a CSS var(); read real hex from the active theme
+  // instead (COLOR.bg.border/elevated in src/ds/tokens.ts are var() references).
+  const themeName = useSettingsStore((s) => s.react95ThemeName);
+  const theme = getTheme(themeName);
+
   return (
-    <div style={{ width: '100%', height: '100%', background: COLOR.bg.base, position: 'relative' }}>
+    <div style={{ width: '100%', height: '100%', background: '#0a0a0a', position: 'relative' }}>
       <Canvas shadows dpr={[1, 1.5]} frameloop="demand">
         <PerspectiveCamera makeDefault position={[120, 120, 120]} fov={40} />
         <OrbitControls makeDefault enableDamping dampingFactor={0.1} />
@@ -113,8 +120,8 @@ export const VolSurface3DChart: React.FC<VolSurface3DChartProps> = ({ data, opti
           cellSize={10}
           sectionSize={50}
           sectionThickness={1}
-          sectionColor={COLOR.bg.border}
-          cellColor={COLOR.bg.elevated}
+          sectionColor={theme.borderDark}
+          cellColor={theme.flatLight}
         />
         
         <GizmoHelper alignment="bottom-right" margin={[80, 80]}>

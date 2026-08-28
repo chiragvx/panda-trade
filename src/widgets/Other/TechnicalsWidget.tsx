@@ -1,7 +1,8 @@
 import React from 'react';
 import { useTechnicals } from '../../hooks/useTechnicals';
-import { COLOR, TYPE, BORDER, SPACE, Text, Price, Badge, WidgetShell } from '../../ds';
-import { Cpu, Info, TrendingUp, TrendingDown, Minus, RefreshCw } from 'lucide-react';
+import { COLOR, TYPE, SPACE, Text, Price, Badge, Button, WidgetShell } from '../../ds';
+import { Frame, Hourglass } from 'react95';
+import { Cpu, Info, TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import { WidgetSymbolSearch } from '../../components/WidgetSearch/WidgetSymbolSearch';
 import { useUpstoxStore } from '../../store/useUpstoxStore';
 
@@ -44,12 +45,14 @@ export const TechnicalsWidget: React.FC = () => {
                             placeholder="SEARCH..." 
                         />
                         {localSymbol && (
-                            <button 
+                            <Button
+                                variant="ghost"
+                                size="xs"
                                 onClick={() => setLocalSymbol(null)}
-                                style={{ background: 'transparent', border: 'none', color: COLOR.semantic.down, fontSize: TYPE.size.xs, fontWeight: TYPE.weight.bold, cursor: 'pointer' }}
+                                style={{ color: COLOR.semantic.down }}
                             >
                                 RESET
-                            </button>
+                            </Button>
                         )}
                     </div>
                 </WidgetShell.Toolbar.Right>
@@ -59,36 +62,36 @@ export const TechnicalsWidget: React.FC = () => {
                 {indicators ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: SPACE[4] }}>
                         {/* RSI SECTION */}
-                        <div style={{ background: COLOR.bg.surface, border: BORDER.standard, padding: SPACE[3] }}>
+                        <Frame variant="field" style={{ padding: SPACE[3] }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: SPACE[2] }}>
                                 <Text size="xs" weight="black" color="muted">RSI (14)</Text>
                                 <Text size="xs" weight="bold" color={getRSISentiment(indicators.rsi).color}>
                                     {getRSISentiment(indicators.rsi).label}
                                 </Text>
                             </div>
-                            <div style={{ height: '4px', background: COLOR.bg.elevated, position: 'relative', borderRadius: '2px', marginBottom: SPACE[2] }}>
-                                <div style={{ 
-                                    position: 'absolute', 
-                                    left: '30%', 
-                                    right: '30%', 
-                                    top: 0, 
-                                    bottom: 0, 
+                            <div style={{ height: '4px', background: COLOR.bg.elevated, position: 'relative', marginBottom: SPACE[2] }}>
+                                <div style={{
+                                    position: 'absolute',
+                                    left: '30%',
+                                    right: '30%',
+                                    top: 0,
+                                    bottom: 0,
                                     background: 'rgba(255,255,255,0.05)',
                                     borderLeft: `1px solid ${COLOR.bg.border}`,
                                     borderRight: `1px solid ${COLOR.bg.border}`
                                 }} />
-                                <div style={{ 
-                                    position: 'absolute', 
-                                    left: `${indicators.rsi}%`, 
-                                    top: '-4px', 
-                                    width: '2px', 
-                                    height: '12px', 
+                                <div style={{
+                                    position: 'absolute',
+                                    left: `${indicators.rsi}%`,
+                                    top: '-4px',
+                                    width: '2px',
+                                    height: '12px',
                                     background: COLOR.text.primary,
                                     boxShadow: `0 0 8px ${COLOR.text.primary}`
                                 }} />
                             </div>
                             <Text family="mono" size="lg" weight="black">{indicators.rsi?.toFixed(2)}</Text>
-                        </div>
+                        </Frame>
 
                         {/* TREND SECTION */}
                         <div style={{ display: 'flex', flexDirection: 'column', gap: SPACE[2] }}>
@@ -100,7 +103,7 @@ export const TechnicalsWidget: React.FC = () => {
                             ].map(ma => {
                                 const rel = getPriceRelation(indicators.lastPrice, ma.val);
                                 return (
-                                    <div key={ma.label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', background: COLOR.bg.surface, border: BORDER.standard }}>
+                                    <Frame key={ma.label} variant="field" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px' }}>
                                         <Text size="sm" weight="bold" color="secondary">{ma.label}</Text>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                                             <Price value={ma.val} size="sm" weight="black" />
@@ -109,26 +112,26 @@ export const TechnicalsWidget: React.FC = () => {
                                             <Text size="xs" weight="black" color={rel.color as any}>{rel.label}</Text>
                                             </div>
                                         </div>
-                                    </div>
+                                    </Frame>
                                 );
                             })}
                         </div>
                     </div>
                 ) : (
                     <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', color: COLOR.text.muted }}>
-                         <RefreshCw size={16} className="animate-spin" />
+                         <Hourglass size={16} />
                          <Text size="sm" weight="bold">CALCULATING_SIGNALS...</Text>
                     </div>
                 )}
             </div>
 
-            <div style={{ height: '32px', padding: '0 12px', background: COLOR.bg.surface, borderTop: BORDER.strong, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Frame variant="status" style={{ height: '32px', padding: '0 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                    <Info size={12} color={COLOR.text.muted} />
                    <Text size="xs" color="muted" weight="bold">INDICATORS_LAGGING: DAILY_CHART</Text>
                </div>
                <Badge label="QUANT_ENGINE_V1" variant="info" />
-            </div>
+            </Frame>
         </WidgetShell>
     );
 };

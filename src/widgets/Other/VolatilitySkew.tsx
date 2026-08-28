@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { useVolatilitySkew } from '../../hooks/useVolatilitySkew';
 import { useSelectionStore } from '../../store/useStore';
 import { useUpstoxStore } from '../../store/useUpstoxStore';
-import { COLOR, TYPE, BORDER, SPACE, Text, Badge, WidgetShell, Select } from '../../ds';
+import { COLOR, TYPE, BORDER, SPACE, Text, Badge, Button, Divider, WidgetShell, Select } from '../../ds';
+import { Hourglass, Frame } from 'react95';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
-import { Activity, Filter, Info, RefreshCw } from 'lucide-react';
+import { Activity, Filter, Info } from 'lucide-react';
 import { NIFTY_50 } from '../../utils/defaultSymbol';
 import { WidgetSymbolSearch } from '../../components/WidgetSearch/WidgetSymbolSearch';
 import { getDisplayTicker } from '../../utils/liveSymbols';
@@ -45,16 +46,18 @@ export const VolatilitySkew: React.FC = () => {
                             placeholder="SEARCH..." 
                         />
                         {localSymbol && (
-                            <button 
+                            <Button
+                                variant="ghost"
+                                size="xs"
                                 onClick={() => setLocalSymbol(null)}
-                                style={{ background: 'transparent', border: 'none', color: COLOR.semantic.down, fontSize: TYPE.size.xs, fontWeight: TYPE.weight.bold, cursor: 'pointer' }}
+                                style={{ color: COLOR.semantic.down }}
                             >
                                 RESET
-                            </button>
+                            </Button>
                         )}
-                        
-                        <div style={{ width: '1px', height: '16px', background: COLOR.bg.border, margin: '0 4px' }} />
-                        
+
+                        <Divider orientation="vertical" length="16px" />
+
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <Filter size={12} color={COLOR.text.muted} />
                             <Select 
@@ -71,9 +74,9 @@ export const VolatilitySkew: React.FC = () => {
 
             <div style={{ flex: 1, padding: SPACE[4], display: 'flex', flexDirection: 'column' }}>
                 {isLoading ? (
-                    <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', color: COLOR.text.muted }}>
-                         <RefreshCw size={16} className="animate-spin" />
-                         <Text size="sm" weight="bold">GENERATING_VOL_SMILE...</Text>
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '12px' }}>
+                         <Hourglass size={24} />
+                         <Text size="sm" weight="bold" color="muted">GENERATING_VOL_SMILE...</Text>
                     </div>
                 ) : (
                     <div style={{ flex: 1, minHeight: 0 }}>
@@ -121,13 +124,13 @@ export const VolatilitySkew: React.FC = () => {
                 )}
             </div>
 
-            <div style={{ height: '32px', padding: '0 12px', borderTop: BORDER.strong, display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: COLOR.bg.surface }}>
+            <Frame variant="status" style={{ height: '32px', padding: '0 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                    <Info size={12} color={COLOR.text.muted} />
                    <Text size="xs" color="muted" weight="bold">SMILE_DYNAMICS: LIVE_GREEKS_V2</Text>
                </div>
                <Badge label="ANALYTICS ENGINE V2" variant="info" />
-            </div>
+            </Frame>
         </WidgetShell>
     );
 };

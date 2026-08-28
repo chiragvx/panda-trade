@@ -1,7 +1,8 @@
 import React from 'react';
+import { Frame } from 'react95';
 import { COLOR, TYPE } from '../tokens';
 
-type BadgeVariant = 'exchange-nse' | 'exchange-bse' | 'status-live' | 'status-closed' | 
+type BadgeVariant = 'exchange-nse' | 'exchange-bse' | 'status-live' | 'status-closed' |
                     'status-pending' | 'status-executed' | 'status-cancelled' | 'default' |
                     'info' | 'muted' | 'up' | 'down' | 'warning' | 'purple';
 
@@ -10,40 +11,41 @@ interface BadgeProps {
   variant?: BadgeVariant;
 }
 
-const VARIANT_STYLES: Record<BadgeVariant, React.CSSProperties> = {
-  'exchange-nse':      { color: 'rgba(74,158,255,0.7)',  borderColor: 'rgba(74,158,255,0.3)' },
-  'exchange-bse':      { color: 'rgba(245,166,35,0.7)',  borderColor: 'rgba(245,166,35,0.3)' },
-  'status-live':       { color: COLOR.semantic.up,    borderColor: COLOR.semantic.up },
-  'status-closed':     { color: COLOR.text.muted,     borderColor: COLOR.bg.border },
-  'status-pending':    { color: COLOR.semantic.warning, borderColor: COLOR.semantic.warning },
-  'status-executed':   { color: COLOR.semantic.up,    borderColor: COLOR.semantic.up },
-  'status-cancelled':  { color: COLOR.text.muted,     borderColor: COLOR.text.muted },
-  'default':           { color: COLOR.text.secondary,  borderColor: COLOR.bg.border },
-  'info':              { color: COLOR.semantic.info,    borderColor: COLOR.semantic.info },
-  'muted':             { color: COLOR.text.muted,       borderColor: COLOR.bg.border },
-  'up':                { color: COLOR.semantic.up,      borderColor: COLOR.semantic.up },
-  'down':              { color: COLOR.semantic.down,    borderColor: COLOR.semantic.down },
-  'warning':           { color: COLOR.semantic.warning, borderColor: COLOR.semantic.warning },
-  'purple':            { color: COLOR.semantic.purple,  borderColor: COLOR.semantic.purple },
+// Frame variant="status" already gives the Win95 flat chip bevel + face color from
+// the theme (hard rule: never override a react95 component's own border/background) —
+// only the label color is tinted per semantic variant.
+const VARIANT_TEXT_COLOR: Record<BadgeVariant, string> = {
+  'exchange-nse':      '#1d4ed8',
+  'exchange-bse':      '#a15c00',
+  'status-live':       COLOR.semantic.up,
+  'status-closed':     COLOR.text.muted,
+  'status-pending':    COLOR.semantic.warning,
+  'status-executed':   COLOR.semantic.up,
+  'status-cancelled':  COLOR.text.muted,
+  'default':           COLOR.text.secondary,
+  'info':              COLOR.semantic.info,
+  'muted':             COLOR.text.muted,
+  'up':                COLOR.semantic.up,
+  'down':              COLOR.semantic.down,
+  'warning':           COLOR.semantic.warning,
+  'purple':            COLOR.semantic.purple,
 };
 
 export const Badge: React.FC<BadgeProps> = ({ label, variant = 'default' }) => (
-  <span style={{
-    display: 'inline-flex',
-    alignItems: 'center',
-    height: '1rem',
-    padding: '0 0.25rem',
-    border: `1px solid ${VARIANT_STYLES[variant].borderColor}`,
-    borderRadius: '0',
-    fontFamily: TYPE.family.mono,
-    fontSize: TYPE.size.xs,
-    fontWeight: TYPE.weight.bold,
-    letterSpacing: TYPE.letterSpacing.wide,
-    color: VARIANT_STYLES[variant].color,
-    background: 'transparent',
-    whiteSpace: 'nowrap',
-    lineHeight: 1,
-  }}>
+  <Frame
+    variant="status"
+    style={{
+      display: 'inline-flex',
+      alignItems: 'center',
+      padding: '1px 0.25rem',
+      fontSize: TYPE.size.xs,
+      fontWeight: TYPE.weight.bold,
+      letterSpacing: TYPE.letterSpacing.wide,
+      color: VARIANT_TEXT_COLOR[variant],
+      whiteSpace: 'nowrap',
+      lineHeight: 1,
+    }}
+  >
     {label}
-  </span>
+  </Frame>
 );

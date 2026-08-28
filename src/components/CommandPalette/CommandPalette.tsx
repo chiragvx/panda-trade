@@ -1,20 +1,23 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
+import {
+  Window,
+  WindowHeader,
+  WindowContent,
+  TextInput,
+  Button,
+  MenuList,
+  MenuListItem,
+  Separator,
+  Frame,
+} from 'react95';
 import { useSelectionStore, useWatchlistStore } from '../../store/useStore';
 import { useUpstoxStore } from '../../store/useUpstoxStore';
 import { buildSymbolFromFeed } from '../../utils/liveSymbols';
-import {
-  COLOR,
-  CommandSurface,
-  FieldWrapper,
-  KeyBadge,
-  LAYOUT,
-  OverlayShell,
-  SPACE,
-  TYPE,
-} from '../../ds';
-import { ArrowRight, Search, TrendingUp, Zap } from 'lucide-react';
+import { COLOR, SPACE, TYPE, Z } from '../../ds';
+import { ArrowRight, Search, SlashSquare, TrendingUp, X, Zap } from 'lucide-react';
+import { PaletteCommand, searchCommands } from './commands';
 
 export const CommandPalette: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -31,6 +34,11 @@ export const CommandPalette: React.FC = () => {
     const allKeys = Array.from(new Set(watchlists.flatMap((w) => w.keys)));
     return allKeys.map((key) => buildSymbolFromFeed(key, prices[key], instrumentMeta[key]));
   }, [watchlists, prices, instrumentMeta]);
+
+  // Typing "/" switches the palette from symbol search into a command list — actions that
+  // otherwise live scattered across TopBar's overflow menu, WidgetDropdown, and Display
+  // Properties, now reachable without leaving the keyboard.
+  const isCommandMode = query.startsWith('/');
 
   const parseCommand = (input: string) => {
     const parts = input.toUpperCase().trim().split(/\s+/);
@@ -58,6 +66,13 @@ export const CommandPalette: React.FC = () => {
     return symbols.filter((s) => s.ticker.toLowerCase().includes(q) || s.name.toLowerCase().includes(q)).slice(0, 10);
   }, [symbols, query]);
 
+  const filteredCommands = useMemo(
+    () => (isCommandMode ? searchCommands(query.slice(1)) : []),
+    [isCommandMode, query]
+  );
+
+  const listLength = isCommandMode ? filteredCommands.length : filtered.length;
+
   useEffect(() => {
     const handleKeys = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
@@ -78,7 +93,21 @@ export const CommandPalette: React.FC = () => {
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    setSelectedIndex(0);
+  }, [isCommandMode]);
+
+  const runCommand = (cmd: PaletteCommand) => {
+    cmd.run({ navigate });
+    setIsOpen(false);
+  };
+
   const handleSelect = (index: number) => {
+    if (isCommandMode) {
+      const cmd = filteredCommands[index];
+      if (cmd) runCommand(cmd);
+      return;
+    }
     const selected = filtered[index];
     if (!selected) return;
     setSelectedSymbol(selected);
@@ -88,11 +117,12 @@ export const CommandPalette: React.FC = () => {
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      if (filtered.length > 0) setSelectedIndex((prev) => (prev + 1) % filtered.length);
+      if (listLength > 0) setSelectedIndex((prev) => (prev + 1) % listLength);
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      if (filtered.length > 0) setSelectedIndex((prev) => (prev - 1 + filtered.length) % filtered.length);
+      if (listLength > 0) setSelectedIndex((prev) => (prev - 1 + listLength) % listLength);
     } else if (e.key === 'Enter') {
+      if (isCommandMode) { handleSelect(selectedIndex); return; }
       if (parseCommand(query)) return;
       handleSelect(selectedIndex);
     }
@@ -101,7 +131,20 @@ export const CommandPalette: React.FC = () => {
   return (
     <AnimatePresence>
       {isOpen && (
-        <OverlayShell onClick={() => setIsOpen(false)} style={{ alignItems: 'flex-start', paddingTop: '15vh' }}>
+        <div
+          onClick={() => setIsOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: Z.modal,
+            background: 'rgba(5,5,5,0.5)',
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'center',
+            padding: SPACE[6],
+            paddingTop: '15vh',
+          }}
+        >
           <motion.div
             initial={{ opacity: 0, y: -12 }}
             animate={{ opacity: 1, y: 0 }}
@@ -109,136 +152,191 @@ export const CommandPalette: React.FC = () => {
             transition={{ duration: 0.16, ease: 'linear' }}
             onClick={(e) => e.stopPropagation()}
           >
-            <CommandSurface
-              width="31.25rem"
-              header={
-                <div style={{ padding: SPACE[3], display: 'flex', alignItems: 'center', gap: SPACE[3] }}>
-                  <FieldWrapper prefix={<Search size={16} color={COLOR.semantic.info} />} suffix={<KeyBadge keys="ESC" />}>
-                    <input
-                      ref={inputRef}
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      onKeyDown={onKeyDown}
-                      placeholder="Search symbols, commands (Ctrl + K)..."
-                      style={{
-                        width: '100%',
-                        height: LAYOUT.filterH,
-                        background: 'transparent',
-                        border: 'none',
-                        outline: 'none',
-                        color: COLOR.text.primary,
-                        fontFamily: TYPE.family.mono,
-                        fontSize: TYPE.size.lg,
-                        padding: `0 ${SPACE[3]}`,
-                      }}
-                    />
-                  </FieldWrapper>
+            <Window shadow style={{ width: '31.25rem', display: 'flex', flexDirection: 'column' }}>
+              <WindowHeader active style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: SPACE[2] }}>
+                  <Search size={14} />
+                  Command Palette
+                </span>
+                <Button square onClick={() => setIsOpen(false)} title="Close" aria-label="Close command palette">
+                  <X size={12} />
+                </Button>
+              </WindowHeader>
+
+              <WindowContent style={{ padding: 0, display: 'flex', flexDirection: 'column' }}>
+                <div style={{ padding: SPACE[2] }}>
+                  <TextInput
+                    ref={inputRef}
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    onKeyDown={onKeyDown}
+                    placeholder="Search symbols, or type / for commands (Ctrl + K)..."
+                    fullWidth
+                  />
                 </div>
-              }
-              footer={
-                <div
-                  style={{
-                    padding: `${SPACE[2]} ${SPACE[3]}`,
-                    background: COLOR.bg.elevated,
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: SPACE[3],
-                  }}
-                >
+
+                <Separator />
+
+                <div style={{ maxHeight: '25rem', overflowY: 'auto', padding: SPACE[2] }}>
+                  <div
+                    style={{
+                      padding: `0 ${SPACE[2]} ${SPACE[2]} ${SPACE[2]}`,
+                      fontSize: TYPE.size.xs,
+                      color: COLOR.text.muted,
+                      fontWeight: TYPE.weight.bold,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: SPACE[1],
+                    }}
+                  >
+                    {isCommandMode && <SlashSquare size={11} />}
+                    {isCommandMode ? 'Commands' : 'Symbols'}
+                  </div>
+                  {isCommandMode ? (
+                    filteredCommands.length === 0 ? (
+                      <div style={{ padding: SPACE[5], textAlign: 'center', color: COLOR.text.muted, fontSize: TYPE.size.xs }}>
+                        No matching commands
+                      </div>
+                    ) : (
+                      <MenuList fullWidth style={{ display: 'flex', flexDirection: 'column' }}>
+                        {filteredCommands.map((cmd, idx) => {
+                          const active = idx === selectedIndex;
+                          return (
+                            <MenuListItem
+                              key={cmd.id}
+                              onClick={() => handleSelect(idx)}
+                              onMouseEnter={() => setSelectedIndex(idx)}
+                              style={{
+                                justifyContent: 'space-between',
+                                height: 'auto',
+                                lineHeight: 'normal',
+                                padding: `${SPACE[2]} ${SPACE[3]}`,
+                                background: active ? COLOR.interactive.selected : undefined,
+                                color: active ? COLOR.interactive.selectedText : undefined,
+                              }}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[3], minWidth: 0 }}>
+                                <Frame
+                                  variant="field"
+                                  style={{ padding: `${SPACE[0.5]} ${SPACE[2]}`, fontSize: TYPE.size.xs, fontWeight: TYPE.weight.bold, whiteSpace: 'nowrap' }}
+                                >
+                                  {cmd.category}
+                                </Frame>
+                                <span
+                                  style={{
+                                    fontSize: TYPE.size.sm,
+                                    fontWeight: TYPE.weight.bold,
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    color: 'inherit',
+                                  }}
+                                >
+                                  {cmd.label}
+                                </span>
+                              </div>
+                              {active && (
+                                <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[2], color: 'inherit', flexShrink: 0 }}>
+                                  <span style={{ fontSize: TYPE.size.xs }}>Run</span>
+                                  <ArrowRight size={14} />
+                                </div>
+                              )}
+                            </MenuListItem>
+                          );
+                        })}
+                      </MenuList>
+                    )
+                  ) : filtered.length === 0 ? (
+                    <div style={{ padding: SPACE[5], textAlign: 'center', color: COLOR.text.muted, fontSize: TYPE.size.xs }}>
+                      No symbols available
+                    </div>
+                  ) : (
+                    <MenuList fullWidth style={{ display: 'flex', flexDirection: 'column' }}>
+                      {filtered.map((s, idx) => {
+                        const active = idx === selectedIndex;
+                        return (
+                          <MenuListItem
+                            key={`${s.instrument_key || s.ticker}-${idx}`}
+                            onClick={() => handleSelect(idx)}
+                            onMouseEnter={() => setSelectedIndex(idx)}
+                            style={{
+                              justifyContent: 'space-between',
+                              height: 'auto',
+                              lineHeight: 'normal',
+                              padding: `${SPACE[2]} ${SPACE[3]}`,
+                              background: active ? COLOR.interactive.selected : undefined,
+                              color: active ? COLOR.interactive.selectedText : undefined,
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[3], minWidth: 0 }}>
+                              <Frame
+                                variant="field"
+                                style={{ padding: `${SPACE[0.5]} ${SPACE[2]}`, fontSize: TYPE.size.xs, fontWeight: TYPE.weight.bold, whiteSpace: 'nowrap' }}
+                              >
+                                {s.ticker || '--'}
+                              </Frame>
+                              <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, textAlign: 'left' }}>
+                                <span
+                                  style={{
+                                    fontSize: TYPE.size.md,
+                                    fontWeight: TYPE.weight.bold,
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    color: 'inherit',
+                                  }}
+                                >
+                                  {s.name || s.ticker || '--'}
+                                </span>
+                                <span
+                                  style={{
+                                    fontSize: TYPE.size.xs,
+                                    color: active ? COLOR.interactive.selectedText : COLOR.text.muted,
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                  }}
+                                >
+                                  {s.exchange} • {s.instrument_key || '--'}
+                                </span>
+                              </div>
+                            </div>
+                            {active && (
+                              <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[2], color: 'inherit', flexShrink: 0 }}>
+                                <span style={{ fontSize: TYPE.size.xs }}>Select</span>
+                                <ArrowRight size={14} />
+                              </div>
+                            )}
+                          </MenuListItem>
+                        );
+                      })}
+                    </MenuList>
+                  )}
+                </div>
+
+                <Separator />
+
+                <Frame variant="status" style={{ padding: `${SPACE[2]} ${SPACE[3]}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: SPACE[3] }}>
                   <div style={{ display: 'flex', gap: SPACE[3], alignItems: 'center', flexWrap: 'wrap' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[1] }}>
                       <TrendingUp size={12} color={COLOR.semantic.up} />
-                      <span style={{ fontSize: TYPE.size.xs, fontFamily: TYPE.family.mono, color: COLOR.text.muted, fontWeight: TYPE.weight.bold }}>
-                        Live data only
-                      </span>
+                      <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.bold }}>Live data only</span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[1] }}>
                       <Zap size={12} color={COLOR.semantic.info} />
-                      <span style={{ fontSize: TYPE.size.xs, fontFamily: TYPE.family.mono, color: COLOR.text.muted, fontWeight: TYPE.weight.bold }}>
-                        Ready
-                      </span>
+                      <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.bold }}>Ready</span>
                     </div>
                   </div>
-                  <div style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, display: 'flex', gap: SPACE[3], fontFamily: TYPE.family.mono, fontWeight: TYPE.weight.bold }}>
+                  <div style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, display: 'flex', gap: SPACE[3], fontWeight: TYPE.weight.bold }}>
                     <span>↑↓ Navigate</span>
                     <span>↵ Select</span>
+                    <span>ESC Close</span>
                   </div>
-                </div>
-              }
-            >
-              <div style={{ maxHeight: '25rem', overflowY: 'auto', padding: SPACE[2] }}>
-                <div
-                  style={{
-                    padding: `0 ${SPACE[2]} ${SPACE[2]} ${SPACE[2]}`,
-                    fontSize: TYPE.size.xs,
-                    color: COLOR.text.muted,
-                    fontFamily: TYPE.family.mono,
-                    fontWeight: TYPE.weight.bold,
-                    letterSpacing: TYPE.letterSpacing.caps,
-                  }}
-                >
-                  Symbols
-                </div>
-                {filtered.map((s, idx) => {
-                  const active = idx === selectedIndex;
-                  return (
-                    <div
-                      key={`${s.instrument_key || s.ticker}-${idx}`}
-                      onClick={() => handleSelect(idx)}
-                      onMouseEnter={() => setSelectedIndex(idx)}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        minHeight: '2.25rem',
-                        padding: `${SPACE[2]} ${SPACE[3]}`,
-                        cursor: 'pointer',
-                        background: active ? COLOR.interactive.selected : 'transparent',
-                        transition: 'background 80ms linear',
-                        boxSizing: 'border-box',
-                        borderLeft: active ? `1px solid ${COLOR.semantic.info}` : '1px solid transparent',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[3], minWidth: 0 }}>
-                        <div
-                          style={{
-                            background: COLOR.bg.surface,
-                            border: `1px solid ${COLOR.bg.border}`,
-                            padding: `${SPACE[1]} ${SPACE[2]}`,
-                            fontFamily: TYPE.family.mono,
-                            fontSize: TYPE.size.xs,
-                            fontWeight: TYPE.weight.bold,
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {s.ticker || '--'}
-                        </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                          <span style={{ fontSize: TYPE.size.md, color: COLOR.text.primary, fontWeight: TYPE.weight.bold, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {s.name || s.ticker || '--'}
-                          </span>
-                          <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontFamily: TYPE.family.mono, fontWeight: TYPE.weight.bold, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {s.exchange} • {s.instrument_key || '--'}
-                          </span>
-                        </div>
-                      </div>
-                      {active && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[2], color: COLOR.semantic.info, flexShrink: 0 }}>
-                          <span style={{ fontSize: TYPE.size.xs, fontFamily: TYPE.family.mono, fontWeight: TYPE.weight.bold }}>Select</span>
-                          <ArrowRight size={14} />
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-                {filtered.length === 0 && (
-                  <div style={{ padding: SPACE[5], textAlign: 'center', color: COLOR.text.muted, fontSize: TYPE.size.xs }}>No symbols available</div>
-                )}
-              </div>
-            </CommandSurface>
+                </Frame>
+              </WindowContent>
+            </Window>
           </motion.div>
-        </OverlayShell>
+        </div>
       )}
     </AnimatePresence>
   );

@@ -1,12 +1,10 @@
 import React, { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { Loader2 } from 'lucide-react';
+import { Frame, ScrollView } from 'react95';
 import { useSelectionStore } from '../../store/useStore';
 import { useUpstoxStore } from '../../store/useUpstoxStore';
-import { COLOR, TYPE, BORDER } from '../../ds/tokens';
-import { Badge } from '../../ds/components/Badge';
-import { Button } from '../../ds/components/Button';
-import { Search, Filter, Zap, TrendingUp, X } from 'lucide-react';
+import { COLOR, Text, Badge, Button, Change, WidgetShell, EmptyState, Toolbar } from '../../ds';
+import { Filter, Zap, TrendingUp, X, Newspaper } from 'lucide-react';
 import { WidgetSymbolSearch } from '../../components/WidgetSearch/WidgetSymbolSearch';
 
 interface NewsItem {
@@ -20,12 +18,12 @@ interface NewsItem {
   sentiment: 'positive' | 'negative' | 'neutral';
 }
 
-const CATEGORY_COLORS: Record<NewsItem['category'], string> = {
-  RESULTS: COLOR.semantic.info,
-  REGULATORY: COLOR.semantic.info,
-  MANAGEMENT: COLOR.semantic.info,
-  MACRO: COLOR.semantic.warning,
-  RATING: COLOR.semantic.down,
+const CATEGORY_BADGE_VARIANT: Record<NewsItem['category'], 'info' | 'warning' | 'down'> = {
+  RESULTS: 'info',
+  REGULATORY: 'info',
+  MANAGEMENT: 'info',
+  MACRO: 'warning',
+  RATING: 'down',
 };
 
 const toCategory = (value: unknown): NewsItem['category'] => {
@@ -72,6 +70,7 @@ export const NewsWidget: React.FC = () => {
     return allNews;
   }, [allNews, filterMode, activeSymbol]);
 
+  // Kept for parity with the pre-migration widget; not currently surfaced in the UI.
   const newsVelocity = useMemo(() => {
     if (filteredNews.length >= 8) return 'HIGH';
     if (filteredNews.length >= 3) return 'STABLE';
@@ -82,119 +81,100 @@ export const NewsWidget: React.FC = () => {
   const sensexPct = Number(prices['BSE_INDEX|SENSEX']?.pChange ?? 0);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: COLOR.bg.surface, overflow: 'hidden' }}>
-      <div style={{ height: '32px', padding: '0 8px', borderBottom: BORDER.standard, display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: COLOR.bg.elevated }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontFamily: TYPE.family.mono, fontSize: TYPE.size.xs, color: COLOR.text.primary, fontWeight: TYPE.weight.black, letterSpacing: TYPE.letterSpacing.caps }}>NEWS_FEED</span>
-          <div style={{ width: '1px', height: '12px', background: COLOR.bg.border }} />
-          <button
+    <WidgetShell>
+      <Toolbar>
+        <Toolbar.Left>
+          <Text variant="label" size="xs" color="primary">NEWS_FEED</Text>
+          <Button
+            variant={filterMode === 'LINKED' ? 'accent' : 'ghost'}
+            size="xs"
             onClick={() => setFilterMode(filterMode === 'ALL' ? 'LINKED' : 'ALL')}
-            style={{
-              background: filterMode === 'LINKED' ? `${COLOR.semantic.info}22` : 'transparent',
-              border: 'none',
-              color: filterMode === 'LINKED' ? COLOR.semantic.info : COLOR.text.muted,
-              fontSize: TYPE.size.xs,
-              fontFamily: TYPE.family.mono,
-              fontWeight: TYPE.weight.bold,
-              padding: '2px 6px',
-              cursor: 'pointer',
-              borderRadius: '0',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-              letterSpacing: TYPE.letterSpacing.caps
-            }}
           >
-            {filterMode === 'LINKED' ? <Zap size={10} /> : <Filter size={10} />}
-            {filterMode === 'LINKED' ? `LINKED: ${activeSymbol?.ticker || 'NONE'}` : 'ALL_STORIES'}
-          </button>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <WidgetSymbolSearch onSelect={(res) => setLocalSymbol({ ticker: res.ticker })} placeholder="SEARCH..." />
-          {localSymbol && (
-             <button onClick={() => setLocalSymbol(null)} style={{ background: 'transparent', border: 'none', color: COLOR.semantic.down, cursor: 'pointer' }}><X size={12} /></button>
-          )}
-        </div>
-      </div>
-
-      <div style={{ flex: 1, overflowY: 'auto' }} className="custom-scrollbar">
-        {filteredNews.length === 0 && (
-          <div style={{ padding: '40px 20px', textAlign: 'center', color: COLOR.text.muted, fontSize: TYPE.size.sm, fontFamily: TYPE.family.mono }}>
-            NO NEWS DATA AVAILABLE
+            {filterMode === 'LINKED' ? <Zap size={10} style={{ marginRight: 4 }} /> : <Filter size={10} style={{ marginRight: 4 }} />}
+            {filterMode === 'LINKED' ? `Linked: ${activeSymbol?.ticker || 'None'}` : 'All Stories'}
+          </Button>
+        </Toolbar.Left>
+        <Toolbar.Right>
+          <div style={{ width: '170px', flexShrink: 0 }}>
+            <WidgetSymbolSearch onSelect={(res) => setLocalSymbol({ ticker: res.ticker })} placeholder="SEARCH..." />
           </div>
+          {localSymbol && (
+            <Button variant="ghost" size="xs" onClick={() => setLocalSymbol(null)} title="Clear symbol filter">
+              <X size={12} />
+            </Button>
+          )}
+        </Toolbar.Right>
+      </Toolbar>
+
+      <ScrollView shadow style={{ flex: 1, minHeight: 0, margin: '6px' }}>
+        {filteredNews.length === 0 && (
+          <EmptyState
+            icon={<Newspaper size={28} />}
+            message="No news data available"
+            subMessage={filterMode === 'LINKED' ? 'Switch to All Stories or pick a different symbol.' : undefined}
+          />
         )}
         {filteredNews.map((item) => {
           const isExp = expanded === item.id;
           const sentimentColor = item.sentiment === 'positive' ? COLOR.semantic.up : item.sentiment === 'negative' ? COLOR.semantic.down : COLOR.text.muted;
-          const categoryColor = CATEGORY_COLORS[item.category];
           return (
             <div
               key={item.id}
               onClick={() => setExpanded(isExp ? null : item.id)}
               style={{
-                borderBottom: BORDER.standard,
-                cursor: 'pointer',
-                background: isExp ? COLOR.bg.overlay : 'transparent',
+                borderBottom: `1px solid ${COLOR.bg.border}`,
                 borderLeft: `3px solid ${sentimentColor}`,
+                cursor: 'pointer',
+                background: isExp ? COLOR.bg.elevated : 'transparent',
                 transition: 'background 80ms linear',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'flex-start', padding: '8px', gap: '10px' }}>
-                <span style={{ width: '42px', fontSize: TYPE.size.xs, color: COLOR.text.muted, fontFamily: TYPE.family.mono, flexShrink: 0, fontWeight: TYPE.weight.bold }}>{item.time}</span>
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <Text size="xs" color="muted" weight="bold" style={{ width: '42px', flexShrink: 0 }}>{item.time}</Text>
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
-                    <span
-                      style={{
-                        fontSize: TYPE.size.sm,
-                        fontFamily: TYPE.family.mono,
-                        fontWeight: isExp ? 'bold' : 'normal',
-                        color: isExp ? COLOR.text.primary : COLOR.text.secondary,
-                        lineHeight: 1.3,
-                        
-                      }}
+                    <Text
+                      family="sans"
+                      size="sm"
+                      weight={isExp ? 'black' : 'regular'}
+                      color={isExp ? 'primary' : 'secondary'}
+                      preserveCase
+                      style={{ lineHeight: 1.3 }}
                     >
                       {item.headline}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: TYPE.size.xs,
-                        fontFamily: TYPE.family.mono,
-                        color: categoryColor,
-                        border: `1px solid ${categoryColor}44`,
-                        padding: '1px 6px',
-                        flexShrink: 0,
-                        letterSpacing: TYPE.letterSpacing.caps,
-                        fontWeight: TYPE.weight.black,
-                        borderRadius: '2px'
-                      }}
-                    >
-                      {item.category}
-                    </span>
+                    </Text>
+                    <Badge label={item.category} variant={CATEGORY_BADGE_VARIANT[item.category]} />
                   </div>
 
-                  {!isExp && (
+                  {!isExp && item.tickers.length > 0 && (
                     <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                      {item.tickers.map((t) => <span key={t} style={{ fontSize: TYPE.size.xs, color: COLOR.semantic.info, fontFamily: TYPE.family.mono, fontWeight: TYPE.weight.bold }}>${t}</span>)}
+                      {item.tickers.map((t) => <Badge key={t} label={`$${t}`} variant="info" />)}
                     </div>
                   )}
                 </div>
               </div>
 
               {isExp && (
-                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} style={{ padding: '0 8px 12px 52px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <p style={{ margin: 0, fontSize: TYPE.size.sm, color: COLOR.text.secondary, fontFamily: TYPE.family.mono, lineHeight: 1.5, maxWidth: '500px' }}>{item.body || 'No article body provided.'}</p>
+                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} style={{ padding: '0 8px 12px 60px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <Text as="p" family="sans" size="sm" color="secondary" preserveCase style={{ margin: 0, lineHeight: 1.5, maxWidth: '500px' }}>
+                    {item.body || 'No article body provided.'}
+                  </Text>
 
                   <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                      <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontFamily: TYPE.family.mono, fontWeight: TYPE.weight.black, letterSpacing: TYPE.letterSpacing.caps }}>MENTIONS</span>
+                      <Text variant="label" size="xs">Mentions</Text>
                       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                        {item.tickers.length === 0 ? <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.bold }}>NONE</span> : item.tickers.map((t) => <Badge key={t} label={t} variant="info" />)}
+                        {item.tickers.length === 0 ? (
+                          <Text size="xs" color="muted" weight="bold" family="sans">None</Text>
+                        ) : (
+                          item.tickers.map((t) => <Badge key={t} label={t} variant="info" />)
+                        )}
                       </div>
                     </div>
                   </div>
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '8px' }}>
-                    <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontFamily: TYPE.family.mono, fontWeight: TYPE.weight.bold }}>SOURCE: {item.source}</span>
+                    <Text size="xs" color="muted" weight="bold" family="sans">Source: {item.source}</Text>
                     <div style={{ display: 'flex', gap: '8px' }}>
                       <Button size="xs" variant="outline">RESEARCH_REPORT</Button>
                       <Button size="xs" variant="outline">ALERT</Button>
@@ -205,18 +185,20 @@ export const NewsWidget: React.FC = () => {
             </div>
           );
         })}
-      </div>
+      </ScrollView>
 
-      <div style={{ height: '24px', background: COLOR.bg.elevated, borderTop: BORDER.standard, display: 'flex', alignItems: 'center', padding: '0 8px', gap: '12px' }}>
+      <Frame variant="status" style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '2px 8px', flexShrink: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
           <TrendingUp size={10} color={niftyPct >= 0 ? COLOR.semantic.up : COLOR.semantic.down} />
-          <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontFamily: TYPE.family.mono, fontWeight: TYPE.weight.bold }}>NIFTY {niftyPct >= 0 ? '+' : ''}{niftyPct.toFixed(2)}%</span>
+          <Text size="xs" color="muted" weight="bold" family="sans">Nifty</Text>
+          <Change value={niftyPct} format="percent" size="xs" weight="bold" />
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
           <TrendingUp size={10} color={sensexPct >= 0 ? COLOR.semantic.up : COLOR.semantic.down} />
-          <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontFamily: TYPE.family.mono, fontWeight: TYPE.weight.bold }}>SENSEX {sensexPct >= 0 ? '+' : ''}{sensexPct.toFixed(2)}%</span>
+          <Text size="xs" color="muted" weight="bold" family="sans">Sensex</Text>
+          <Change value={sensexPct} format="percent" size="xs" weight="bold" />
         </div>
-      </div>
-    </div>
+      </Frame>
+    </WidgetShell>
   );
 };

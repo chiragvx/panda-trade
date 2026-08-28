@@ -2,6 +2,7 @@ import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { Ship, Anchor, Search, Shield, Users, Radio } from 'lucide-react';
 import { MapContainer, TileLayer, Marker, Popup, useMap, ZoomControl } from 'react-leaflet';
 import L from 'leaflet';
+import { Button, Frame, ScrollView, TextInput } from 'react95';
 import {
   COLOR,
   TYPE,
@@ -9,6 +10,7 @@ import {
   SPACE,
   Text,
   Badge,
+  Dot,
   WidgetShell,
   EmptyState,
   Tooltip
@@ -272,7 +274,7 @@ const ShippingTraffic: React.FC = () => {
     );
   }
 
-  const statusDot = status === 'LIVE' ? COLOR.semantic.up : status === 'ERROR' || status === 'NO DATA' ? COLOR.semantic.danger : COLOR.semantic.warning;
+  const statusDotColor = status === 'LIVE' ? 'up' : status === 'ERROR' || status === 'NO DATA' ? 'down' : 'warning';
 
   return (
     <WidgetShell>
@@ -283,7 +285,7 @@ const ShippingTraffic: React.FC = () => {
         <WidgetShell.Toolbar.Right>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             {rawMsgCount > 0 && <Text family="mono" size="xs" color="muted">MSGS: {rawMsgCount}</Text>}
-            <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: statusDot, boxShadow: status === 'LIVE' ? `0 0 8px ${COLOR.semantic.up}` : 'none' }} />
+            <Dot color={statusDotColor} style={{ boxShadow: status === 'LIVE' ? `0 0 8px ${COLOR.semantic.up}` : 'none' }} />
             <Text family="mono" size="xs" weight="black" color="muted">{status}</Text>
           </div>
         </WidgetShell.Toolbar.Right>
@@ -292,13 +294,14 @@ const ShippingTraffic: React.FC = () => {
       <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
         <div style={{ width: '280px', borderRight: BORDER.standard, display: 'flex', flexDirection: 'column', background: COLOR.bg.surface }}>
           <div style={{ padding: SPACE[3], background: COLOR.bg.elevated, borderBottom: BORDER.standard }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[2], background: COLOR.bg.surface, border: BORDER.standard, padding: '6px 10px', borderRadius: '2px', marginBottom: SPACE[3] }}>
-              <Search size={13} color={COLOR.text.muted} />
-              <input
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center', marginBottom: SPACE[3] }}>
+              <Search size={13} color={COLOR.text.muted} style={{ position: 'absolute', left: '8px', zIndex: 1, pointerEvents: 'none' }} />
+              <TextInput
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 placeholder="Vessel / MMSI..."
-                style={{ background: 'transparent', border: 'none', outline: 'none', color: COLOR.text.primary, fontSize: TYPE.size.xs, fontFamily: TYPE.family.mono, width: '100%' }}
+                fullWidth
+                style={{ paddingLeft: '24px', fontSize: TYPE.size.xs, fontFamily: TYPE.family.mono }}
               />
             </div>
             <div style={{ display: 'flex', gap: '4px' }}>
@@ -314,7 +317,7 @@ const ShippingTraffic: React.FC = () => {
             </div>
           </div>
 
-          <div style={{ flex: 1, overflowY: 'auto' }} className="custom-scrollbar">
+          <ScrollView shadow style={{ flex: 1, minHeight: 0 }}>
             {filteredVessels.length === 0 ? (
               <EmptyState
                 icon={<Anchor size={48} strokeWidth={1} />}
@@ -326,14 +329,14 @@ const ShippingTraffic: React.FC = () => {
                 <VesselRow key={v.mmsi} vessel={v} active={selectedVessel?.mmsi === v.mmsi} onClick={() => setSelectedVessel(v)} />
               ))
             )}
-          </div>
+          </ScrollView>
 
-          <div style={{ height: '32px', display: 'flex', alignItems: 'center', paddingLeft: '12px', borderTop: BORDER.standard, background: COLOR.bg.elevated }}>
+          <Frame variant="status" style={{ height: '32px', display: 'flex', alignItems: 'center', paddingLeft: '12px' }}>
             <Text size="xs" weight="black" color="muted">TRACKS: {filteredVessels.length}</Text>
-          </div>
+          </Frame>
         </div>
 
-        <div style={{ flex: 1, position: 'relative', background: COLOR.bg.base }}>
+        <div style={{ flex: 1, position: 'relative', background: COLOR.bg.surface }}>
           <MapContainer center={[18.9218, 72.8347]} zoom={6} style={{ height: '100%', width: '100%' }} zoomControl={false}>
             <TileLayer url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" attribution="© CARTO" />
             <ZoomControl position="bottomright" />
@@ -351,14 +354,12 @@ const ShippingTraffic: React.FC = () => {
 
       <style>{`
         .ship-popup .leaflet-popup-content-wrapper {
-          background: ${COLOR.bg.base};
-          border: 1px solid ${COLOR.bg.border};
-          border-radius: 2px;
-          box-shadow: 0 8px 40px rgba(0,0,0,0.95);
+          background: transparent;
+          box-shadow: none;
           padding: 0;
-          color: ${COLOR.text.primary};
+          border-radius: 0;
         }
-        .ship-popup .leaflet-popup-tip { background: ${COLOR.bg.border}; }
+        .ship-popup .leaflet-popup-tip { background: ${COLOR.bg.surface}; border-radius: 0; }
         .ship-popup .leaflet-popup-content { margin: 0; min-width: 300px; }
         .ship-popup .leaflet-popup-close-button { color: ${COLOR.text.muted} !important; font-size: 18px; top: 10px; right: 10px; z-index: 1; }
         .ship-popup .leaflet-popup-close-button:hover { color: ${COLOR.text.primary} !important; background: none; }
@@ -368,15 +369,21 @@ const ShippingTraffic: React.FC = () => {
 };
 
 const FilterBtn: React.FC<{ icon: React.ReactNode; active: boolean; color: keyof typeof COLOR.semantic; onClick: () => void }> = ({ icon, active, color, onClick }) => (
-  <button onClick={onClick} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '28px', width: '28px', background: active ? `${COLOR.semantic[color]}15` : COLOR.bg.surface, border: `1px solid ${active ? COLOR.semantic[color] : COLOR.bg.border}`, color: active ? COLOR.semantic[color] : COLOR.text.muted, borderRadius: '2px', cursor: 'pointer' }}>
+  <Button variant="thin" size="sm" square active={active} onClick={onClick} style={{ color: active ? COLOR.semantic[color] : undefined }}>
     {icon}
-  </button>
+  </Button>
 );
 
 const VesselRow: React.FC<{ vessel: VesselState; active: boolean; onClick: () => void }> = ({ vessel, active, onClick }) => {
   const color = catColor(vessel.category);
   return (
-    <div onClick={onClick} style={{ padding: '10px 12px', borderBottom: BORDER.standard, cursor: 'pointer', background: active ? `${color}12` : 'transparent', borderLeft: `3px solid ${active ? color : 'transparent'}` }}>
+    <div
+      onClick={onClick}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
+      role="button"
+      tabIndex={0}
+      style={{ padding: '10px 12px', borderBottom: BORDER.standard, cursor: 'pointer', background: active ? `color-mix(in srgb, ${color} 7%, transparent)` : 'transparent', borderLeft: `3px solid ${active ? color : 'transparent'}` }}
+    >
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
         <Text weight="black" size="md" color={active ? 'primary' : 'secondary'}>{vessel.name}</Text>
         <Badge label={vessel.typeStr} variant="muted" />
@@ -391,7 +398,7 @@ const VesselRow: React.FC<{ vessel: VesselState; active: boolean; onClick: () =>
 
 const DataCell: React.FC<{ label: string; value: React.ReactNode; span?: boolean }> = ({ label, value, span }) => (
   <div style={{ gridColumn: span ? 'span 2' : undefined }}>
-    <div style={{ fontSize: '10px', color: COLOR.text.muted, fontFamily: TYPE.family.mono, marginBottom: '3px', letterSpacing: '0.05em' }}>{label}</div>
+    <div style={{ fontSize: '10px', color: COLOR.text.muted, marginBottom: '3px', letterSpacing: '0.05em' }}>{label}</div>
     <div style={{ fontFamily: TYPE.family.mono, fontSize: TYPE.size.xs, color: COLOR.text.primary, fontWeight: 600 }}>{value}</div>
   </div>
 );
@@ -402,7 +409,7 @@ const VesselPopupContent: React.FC<{ vessel: VesselState }> = ({ vessel }) => {
   const hasDimensions = vessel.length > 0 || vessel.beam > 0;
 
   return (
-    <div style={{ background: COLOR.bg.base, color: COLOR.text.primary, minWidth: '300px', fontFamily: TYPE.family.mono }}>
+    <Frame variant="window" shadow style={{ color: COLOR.text.primary, minWidth: '300px' }}>
 
       {/* Header */}
       <div style={{ padding: '12px 14px 10px', borderBottom: BORDER.standard, background: COLOR.bg.elevated, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -411,7 +418,7 @@ const VesselPopupContent: React.FC<{ vessel: VesselState }> = ({ vessel }) => {
             <span style={{ fontSize: TYPE.size.lg, fontWeight: 700, color }}>{vessel.name}</span>
             <span style={{ fontSize: '9px', padding: '2px 5px', border: `1px solid ${color}`, color, letterSpacing: '0.06em' }}>{vessel.category}</span>
           </div>
-          <div style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted }}>MMSI {vessel.mmsi} · {vessel.country}</div>
+          <div style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontFamily: TYPE.family.mono }}>MMSI {vessel.mmsi} · {vessel.country}</div>
         </div>
         <div style={{ textAlign: 'right' }}>
           <div style={{ fontSize: TYPE.size.sm, fontWeight: 600, color: COLOR.text.secondary }}>{vessel.typeStr}</div>
@@ -440,7 +447,7 @@ const VesselPopupContent: React.FC<{ vessel: VesselState }> = ({ vessel }) => {
         </div>
         {hasEta && (
           <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '10px', color: COLOR.semantic.info, fontWeight: 600, letterSpacing: '0.05em' }}>ETA {vessel.eta}</span>
+            <span style={{ fontSize: '10px', color: COLOR.semantic.info, fontWeight: 600, letterSpacing: '0.05em', fontFamily: TYPE.family.mono }}>ETA {vessel.eta}</span>
           </div>
         )}
       </div>
@@ -461,11 +468,11 @@ const VesselPopupContent: React.FC<{ vessel: VesselState }> = ({ vessel }) => {
             <div style={{ display: 'flex', gap: '14px' }}>
               <div>
                 <div style={{ fontSize: '9px', color: COLOR.text.muted, marginBottom: '2px' }}>LENGTH</div>
-                <div style={{ fontSize: TYPE.size.xs, fontWeight: 600 }}>{vessel.length > 0 ? `${vessel.length} M` : '---'}</div>
+                <div style={{ fontSize: TYPE.size.xs, fontWeight: 600, fontFamily: TYPE.family.mono }}>{vessel.length > 0 ? `${vessel.length} M` : '---'}</div>
               </div>
               <div>
                 <div style={{ fontSize: '9px', color: COLOR.text.muted, marginBottom: '2px' }}>BEAM</div>
-                <div style={{ fontSize: TYPE.size.xs, fontWeight: 600 }}>{vessel.beam > 0 ? `${vessel.beam} M` : '---'}</div>
+                <div style={{ fontSize: TYPE.size.xs, fontWeight: 600, fontFamily: TYPE.family.mono }}>{vessel.beam > 0 ? `${vessel.beam} M` : '---'}</div>
               </div>
             </div>
           </div>
@@ -474,11 +481,11 @@ const VesselPopupContent: React.FC<{ vessel: VesselState }> = ({ vessel }) => {
             <div style={{ display: 'flex', gap: '14px' }}>
               <div>
                 <div style={{ fontSize: '9px', color: COLOR.text.muted, marginBottom: '2px' }}>LAT</div>
-                <div style={{ fontSize: TYPE.size.xs, fontWeight: 600 }}>{vessel.lat.toFixed(4)}°</div>
+                <div style={{ fontSize: TYPE.size.xs, fontWeight: 600, fontFamily: TYPE.family.mono }}>{vessel.lat.toFixed(4)}°</div>
               </div>
               <div>
                 <div style={{ fontSize: '9px', color: COLOR.text.muted, marginBottom: '2px' }}>LON</div>
-                <div style={{ fontSize: TYPE.size.xs, fontWeight: 600 }}>{vessel.lon.toFixed(4)}°</div>
+                <div style={{ fontSize: TYPE.size.xs, fontWeight: 600, fontFamily: TYPE.family.mono }}>{vessel.lon.toFixed(4)}°</div>
               </div>
             </div>
           </div>
@@ -488,9 +495,9 @@ const VesselPopupContent: React.FC<{ vessel: VesselState }> = ({ vessel }) => {
       {/* Footer */}
       <div style={{ padding: '8px 14px', background: COLOR.bg.elevated }}>
         <div style={{ fontSize: '9px', color: COLOR.text.muted, marginBottom: '2px', letterSpacing: '0.05em' }}>MMSI</div>
-        <div style={{ fontSize: '10px', color: COLOR.text.muted }}>{vessel.mmsi}</div>
+        <div style={{ fontSize: '10px', color: COLOR.text.muted, fontFamily: TYPE.family.mono }}>{vessel.mmsi}</div>
       </div>
-    </div>
+    </Frame>
   );
 };
 

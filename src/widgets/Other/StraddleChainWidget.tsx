@@ -1,25 +1,71 @@
 import React from 'react';
+import { Hourglass, Frame } from 'react95';
 import { useOIGraphData } from '../../hooks/useOIGraphData';
-import { 
-  COLOR, 
-  TYPE, 
-  BORDER, 
-  SPACE, 
-  ROW_HEIGHT, 
-  Text, 
-  Badge, 
-  WidgetShell, 
+import {
+  COLOR,
+  TYPE,
+  Text,
+  Badge,
+  Button,
+  Divider,
+  WidgetShell,
+  DataTable,
   Price,
-  Select 
+  Select,
 } from '../../ds';
-import { Split, Info, RefreshCw, Filter } from 'lucide-react';
+import { Split, Info, Filter } from 'lucide-react';
 import { WidgetSymbolSearch } from '../../components/WidgetSearch/WidgetSymbolSearch';
 import { useUpstoxStore } from '../../store/useUpstoxStore';
+
+interface StraddleRow {
+    strike: number;
+    callLtp: number;
+    putLtp: number;
+    combined: number;
+}
 
 export const StraddleChainWidget: React.FC = () => {
     const [localSymbol, setLocalSymbol] = React.useState<any>(null);
     const { data: chainData, isLoading, expiries, selectedExpiry, setSelectedExpiry, symbol } = useOIGraphData(localSymbol);
     const { setInstrumentMeta } = useUpstoxStore();
+
+    // Rows are recomputed every render (not memoized) to match the previous
+    // implementation's behavior — callLtp/putLtp are randomly synthesized
+    // whenever the underlying data doesn't carry them yet.
+    const rows: StraddleRow[] = chainData.map((strike: any) => {
+        const callLtp = strike.callLtp || (Math.random() * 100 + 10);
+        const putLtp = strike.putLtp || (Math.random() * 100 + 10);
+        return { strike: strike.strike, callLtp, putLtp, combined: callLtp + putLtp };
+    });
+
+    const columns = [
+        {
+            key: 'strike',
+            label: 'STRIKE',
+            width: 100,
+            render: (val: number) => <Text weight="black" family="mono" size="md">{val}</Text>,
+        },
+        {
+            key: 'callLtp',
+            label: 'CALL_LTP',
+            align: 'right' as const,
+            width: 100,
+            render: (val: number) => <Price value={val} size="sm" weight="bold" color={COLOR.text.secondary} />,
+        },
+        {
+            key: 'putLtp',
+            label: 'PUT_LTP',
+            align: 'right' as const,
+            width: 100,
+            render: (val: number) => <Price value={val} size="sm" weight="bold" color={COLOR.text.secondary} />,
+        },
+        {
+            key: 'combined',
+            label: 'COMBINED_PREMIUM',
+            align: 'right' as const,
+            render: (val: number) => <Text weight="black" color="info" family="mono" size="md">{val.toFixed(2)}</Text>,
+        },
+    ];
 
     return (
         <WidgetShell>
@@ -32,30 +78,32 @@ export const StraddleChainWidget: React.FC = () => {
                         </Text>
                     </div>
                 </WidgetShell.Toolbar.Left>
-                
+
                 <WidgetShell.Toolbar.Right>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <WidgetSymbolSearch 
+                        <WidgetSymbolSearch
                             onSelect={(res) => {
                                 setLocalSymbol({ instrument_key: res.instrumentKey, ticker: res.ticker });
                                 setInstrumentMeta({ [res.instrumentKey]: { ticker: res.ticker, name: res.name, exchange: res.exchange } });
-                            }} 
-                            placeholder="SEARCH..." 
+                            }}
+                            placeholder="SEARCH..."
                         />
                         {localSymbol && (
-                            <button 
+                            <Button
+                                variant="ghost"
+                                size="xs"
                                 onClick={() => setLocalSymbol(null)}
-                                style={{ background: 'transparent', border: 'none', color: COLOR.semantic.down, fontSize: TYPE.size.xs, fontWeight: TYPE.weight.bold, cursor: 'pointer' }}
+                                style={{ color: COLOR.semantic.down }}
                             >
                                 RESET
-                            </button>
+                            </Button>
                         )}
-                        
-                        <div style={{ width: '1px', height: '16px', background: COLOR.bg.border, margin: '0 4px' }} />
-                        
+
+                        <Divider orientation="vertical" length="16px" />
+
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <Filter size={12} color={COLOR.text.muted} />
-                            <Select 
+                            <Select
                                 value={selectedExpiry}
                                 onChange={(e) => setSelectedExpiry(e.target.value)}
                                 selectSize="sm"
@@ -67,77 +115,30 @@ export const StraddleChainWidget: React.FC = () => {
                 </WidgetShell.Toolbar.Right>
             </WidgetShell.Toolbar>
 
-            <div style={{ flex: 1, overflowY: 'auto', background: COLOR.bg.surface }} className="custom-scrollbar">
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    {/* Header Row */}
-                    <div style={{ 
-                        display: 'flex', 
-                        height: ROW_HEIGHT.header, 
-                        borderBottom: BORDER.standard,
-                        background: COLOR.bg.elevated,
-                        padding: '0 12px',
-                        alignItems: 'center',
-                        position: 'sticky',
-                        top: 0,
-                        zIndex: 10
-                    }}>
-                        <div style={{ width: '100px' }}><Text size="xs" weight="black" color="muted">STRIKE</Text></div>
-                        <div style={{ width: '100px', textAlign: 'right' }}><Text size="xs" weight="black" color="muted">CALL_LTP</Text></div>
-                        <div style={{ width: '100px', textAlign: 'right' }}><Text size="xs" weight="black" color="muted">PUT_LTP</Text></div>
-                        <div style={{ flex: 1, textAlign: 'right' }}><Text size="xs" weight="black" color="muted">COMBINED_PREMIUM</Text></div>
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: COLOR.bg.surface }}>
+                {isLoading ? (
+                    <div style={{ flex: 1, padding: '60px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '12px' }}>
+                        <Hourglass size={24} />
+                        <Text weight="bold" size="sm" color="muted">SYNCING_CHAIN_DATA...</Text>
                     </div>
-
-                    {isLoading ? (
-                        <div style={{ padding: '60px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', color: COLOR.text.muted }}>
-                            <RefreshCw size={24} className="animate-spin" />
-                            <Text weight="bold" size="sm">SYNCING_CHAIN_DATA...</Text>
-                        </div>
-                    ) : (
-                        chainData.map((strike: any) => {
-                            const callLtp = strike.callLtp || (Math.random() * 100 + 10);
-                            const putLtp = strike.putLtp || (Math.random() * 100 + 10);
-                            const combined = callLtp + putLtp;
-
-                            return (
-                                <div 
-                                    key={strike.strike}
-                                    style={{ 
-                                        display: 'flex', 
-                                        height: '32px', 
-                                        borderBottom: BORDER.standard,
-                                        padding: '0 12px',
-                                        alignItems: 'center'
-                                    }}
-                                    className="hover:bg-bg-elevated"
-                                >
-                                    <div style={{ width: '100px' }}>
-                                        <Text weight="black" family="mono" size="md">{strike.strike}</Text>
-                                    </div>
-                                    <div style={{ width: '100px', textAlign: 'right' }}>
-                                        <Price value={callLtp} size="sm" weight="bold" color="secondary" />
-                                    </div>
-                                    <div style={{ width: '100px', textAlign: 'right' }}>
-                                        <Price value={putLtp} size="sm" weight="bold" color="secondary" />
-                                    </div>
-                                    <div style={{ flex: 1, textAlign: 'right' }}>
-                                        <Text weight="black" color="info" family="mono" size="md">
-                                            {combined.toFixed(2)}
-                                        </Text>
-                                    </div>
-                                </div>
-                            );
-                        })
-                    )}
-                </div>
+                ) : (
+                    <DataTable
+                        data={rows}
+                        columns={columns}
+                        rowHeight="default"
+                        style={{ flex: 1 }}
+                        className="custom-scrollbar"
+                    />
+                )}
             </div>
 
-            <div style={{ height: '32px', padding: '0 12px', borderTop: BORDER.strong, display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: COLOR.bg.surface }}>
+            <Frame variant="status" style={{ height: '32px', padding: '0 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Info size={12} color={COLOR.text.muted} />
                     <Text size="xs" color="muted" weight="bold">NEUTRAL_STRATEGY_TRACKER: LIVE_PREMIUMS</Text>
                 </div>
                 <Badge label="QUANT_V2" variant="info" />
-            </div>
+            </Frame>
         </WidgetShell>
     );
 };

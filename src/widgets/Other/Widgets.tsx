@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react';
+import { Frame } from 'react95';
 import { useLayoutStore, useSelectionStore } from '../../store/useStore';
 import { useUpstoxStore } from '../../store/useUpstoxStore';
-import { COLOR, TYPE, ROW_HEIGHT, BORDER } from '../../ds/tokens';
+import { COLOR, TYPE, BORDER } from '../../ds/tokens';
 import { Change } from '../../ds/components/Change';
 import { Button } from '../../ds/components/Button';
 import { Badge } from '../../ds/components/Badge';
-import { Select } from '../../ds';
+import { DataTable } from '../../ds/components/DataTable';
+import { WidgetShell } from '../../ds/components/WidgetShell';
 import { buildSymbolFromFeed, getDisplayTicker } from '../../utils/liveSymbols';
 import { useToastStore } from '../../components/ToastContainer';
 import { upstoxApi } from '../../services/upstoxApi';
@@ -20,86 +22,11 @@ const toNumber = (value: unknown, fallback = 0) => {
   return Number.isFinite(parsed) ? parsed : fallback;
 };
 
-const DenseRow: React.FC<{
-  symbol: any;
-  onBuy: () => void;
-  onSell: () => void;
-}> = ({ symbol, onBuy, onSell }) => {
-  const [hovered, setHovered] = useState(false);
-  const { setSelectedSymbol } = useSelectionStore();
-  const displaySymbol = getDisplayTicker({
-    ticker: symbol.ticker,
-    name: symbol.name,
-    instrumentKey: symbol.instrument_key,
-    fallback: '--',
-  });
-  
-  return (
-    <div
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        height: ROW_HEIGHT.compact,
-        borderBottom: BORDER.standard,
-        position: 'relative',
-        background: hovered ? COLOR.interactive.hover : 'transparent',
-        borderLeft: hovered ? `2px solid ${COLOR.semantic.info}` : '2px solid transparent',
-        transition: 'background 80ms linear',
-        cursor: 'default',
-        paddingLeft: hovered ? '6px' : '8px',
-      }}
-    >
-      <span style={{ flex: 1, fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm, fontWeight: TYPE.weight.medium, color: COLOR.text.primary,  }}>
-        {displaySymbol}
-      </span>
-      <span style={{ width: '60px', textAlign: 'right', paddingRight: '6px', fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm, color: COLOR.text.secondary }}>
-        {symbol.ltp.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
-      </span>
-      <Change value={symbol.changePct} format="percent" size="sm" />
-      <span style={{ width: '8px' }} />
-      
-      <HoverActions 
-        isVisible={hovered}
-        onBuy={onBuy}
-        onSell={onSell}
-        onInfo={() => { 
-            setSelectedSymbol(symbol); 
-            if ((window as any).replaceTab) (window as any).replaceTab('fundamentals'); 
-        }}
-        onChart={() => {
-            setSelectedSymbol(symbol);
-            if ((window as any).targetWidget) (window as any).targetWidget('chart');
-        }}
-      />
-    </div>
-  );
-};
-
-const ColHdr: React.FC<{ label: string; w?: number; flex?: boolean; align?: 'left' | 'right' }> = ({ label, w, flex, align = 'left' }) => (
-  <span
-    style={{
-      ...(flex ? { flex: 1 } : { width: w }),
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: align === 'right' ? 'flex-end' : 'flex-start',
-      fontFamily: TYPE.family.mono,
-      fontSize: TYPE.size.xs,
-      color: COLOR.text.muted,
-      letterSpacing: '0.05em',
-      paddingLeft: align === 'left' ? '8px' : 0,
-      paddingRight: align === 'right' ? '6px' : 0,
-    }}
-  >
-    {label}
-  </span>
-);
-
 export const TrendingWidget: React.FC = () => {
   const { prices, instrumentMeta } = useUpstoxStore();
   const { setSelectedSymbol } = useSelectionStore();
-  
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+
   const trending = useMemo(
     () =>
       Object.keys(prices)
@@ -109,34 +36,74 @@ export const TrendingWidget: React.FC = () => {
     [prices, instrumentMeta]
   );
 
+  const columns = [
+    {
+      key: 'symbol',
+      label: 'SYMBOL',
+      render: (_: any, s: any) => (
+        <Text weight="medium" size="sm" color="primary">
+          {getDisplayTicker({ ticker: s.ticker, name: s.name, instrumentKey: s.instrument_key, fallback: '--' })}
+        </Text>
+      ),
+    },
+    {
+      key: 'ltp',
+      label: 'LTP',
+      width: 78,
+      align: 'right' as const,
+      render: (_: any, s: any) => (
+        <Text size="sm" color="secondary">{s.ltp.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</Text>
+      ),
+    },
+    {
+      key: 'changePct',
+      label: '% CHG',
+      width: 68,
+      align: 'right' as const,
+      render: (val: any) => <Change value={val} format="percent" size="sm" />,
+    },
+    {
+      key: 'actions',
+      label: '',
+      width: 128,
+      render: (_: any, s: any, idx: number) => (
+        <HoverActions
+          isVisible={hoveredIndex === idx}
+          onBuy={() => {
+            setSelectedSymbol(s);
+            setTimeout(() => useLayoutStore.getState().openOrderModal('BUY'), 0);
+          }}
+          onSell={() => {
+            setSelectedSymbol(s);
+            setTimeout(() => useLayoutStore.getState().openOrderModal('SELL'), 0);
+          }}
+          onInfo={() => {
+            setSelectedSymbol(s);
+            if ((window as any).replaceTab) (window as any).replaceTab('fundamentals');
+          }}
+          onChart={() => {
+            setSelectedSymbol(s);
+            if ((window as any).targetWidget) (window as any).targetWidget('chart');
+          }}
+        />
+      ),
+    },
+  ];
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: COLOR.bg.base }}>
-      <div style={{ display: 'flex', height: ROW_HEIGHT.header, background: COLOR.bg.surface, borderBottom: BORDER.standard, flexShrink: 0 }}>
-        <ColHdr label="Symbol" flex />
-        <ColHdr label="LTP" w={72} align="right" />
-        <ColHdr label="% Chg" w={56} align="right" />
-      </div>
-      <div style={{ flex: 1, overflowY: 'auto' }}>
-        {trending.length === 0 ? (
-          <div style={{ padding: '20px', textAlign: 'center', color: COLOR.text.muted, fontSize: TYPE.size.sm, fontFamily: TYPE.family.mono }}>NO LIVE DATA</div>
-        ) : (
-          trending.map((s) => (
-            <DenseRow 
-              key={s.instrument_key || s.ticker} 
-              symbol={s}
-              onBuy={() => {
-                setSelectedSymbol(s);
-                setTimeout(() => useLayoutStore.getState().openOrderModal('BUY'), 0);
-              }} 
-              onSell={() => {
-                setSelectedSymbol(s);
-                setTimeout(() => useLayoutStore.getState().openOrderModal('SELL'), 0);
-              }} 
-            />
-          ))
-        )}
-      </div>
-    </div>
+    <WidgetShell>
+      {trending.length === 0 ? (
+        <EmptyState message="No live data" />
+      ) : (
+        <DataTable
+          data={trending}
+          columns={columns}
+          rowHeight="compact"
+          onRowMouseEnter={(_, idx) => setHoveredIndex(idx)}
+          onRowMouseLeave={() => setHoveredIndex(null)}
+        />
+      )}
+    </WidgetShell>
   );
 };
 
@@ -146,7 +113,7 @@ export const PositionsWidget: React.FC = () => {
   const instrumentMeta = useUpstoxStore((s) => s.instrumentMeta);
   const { openOrderModal, openPositionDetails } = useLayoutStore();
   const { setSelectedSymbol } = useSelectionStore();
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
   const normalizedPositions = useMemo(
     () =>
@@ -166,163 +133,95 @@ export const PositionsWidget: React.FC = () => {
 
   const totalPnl = normalizedPositions.reduce((acc, p) => acc + p.pnl, 0);
 
+  const columns = [
+    {
+      key: 'symbol',
+      label: 'SYMBOL',
+      render: (_: any, p: any) => <Text weight="medium" size="sm" color="primary">{p.symbol}</Text>,
+    },
+    {
+      key: 'quantity',
+      label: 'QTY',
+      width: 52,
+      align: 'right' as const,
+      render: (_: any, p: any) => <Text size="sm" color="secondary">{p.quantity}</Text>,
+    },
+    {
+      key: 'avgPrice',
+      label: 'AVG',
+      width: 72,
+      align: 'right' as const,
+      render: (_: any, p: any) => <Text size="xs" color="muted">{p.avgPrice.toFixed(2)}</Text>,
+    },
+    {
+      key: 'ltp',
+      label: 'LTP',
+      width: 72,
+      align: 'right' as const,
+      render: (_: any, p: any) => <Text size="sm" color="primary">{p.ltp.toFixed(2)}</Text>,
+    },
+    {
+      key: 'pnl',
+      label: 'PNL',
+      width: 104,
+      align: 'right' as const,
+      render: (_: any, p: any) => {
+        const pct = p.avgPrice ? ((p.ltp - p.avgPrice) / p.avgPrice) * 100 : 0;
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+            <Change value={p.pnl} format="absolute" size="sm" />
+            <Change value={pct} format="percent" size="xs" />
+          </div>
+        );
+      },
+    },
+    {
+      key: 'actions',
+      label: '',
+      width: 112,
+      render: (_: any, p: any, idx: number) => (
+        <HoverActions
+          isVisible={hoveredIndex === idx}
+          onInfo={() => openPositionDetails(p.raw)}
+          onBuy={() => { setSelectedSymbol({ ticker: p.symbol, instrument_key: p.instrumentKey } as any); setTimeout(() => openOrderModal('BUY'), 0); }}
+          onSell={() => { setSelectedSymbol({ ticker: p.symbol, instrument_key: p.instrumentKey } as any); setTimeout(() => openOrderModal('SELL'), 0); }}
+        />
+      ),
+    },
+  ];
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: COLOR.bg.base }}>
+    <WidgetShell>
       {normalizedPositions.length === 0 ? (
-        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <EmptyState icon={<Wallet size={48} color={COLOR.text.muted} strokeWidth={1} />} message="No active positions" subMessage="Your open trades and P&L will appear here after execution." />
-        </div>
+        <EmptyState icon={<Wallet size={48} color={COLOR.text.muted} strokeWidth={1} />} message="No active positions" subMessage="Your open trades and P&L will appear here after execution." />
       ) : (
         <>
-          <div style={{ display: 'flex', height: ROW_HEIGHT.header, background: COLOR.bg.surface, borderBottom: BORDER.standard, flexShrink: 0 }}>
-            <ColHdr label="Symbol" flex />
-            <ColHdr label="Qty" w={40} align="right" />
-            <ColHdr label="Avg" w={64} align="right" />
-            <ColHdr label="LTP" w={64} align="right" />
-            <ColHdr label="PnL" w={96} align="right" />
-          </div>
-          <div style={{ flex: 1, overflowY: 'auto' }}>
-            {normalizedPositions.map((p) => {
-              const pct = p.avgPrice ? ((p.ltp - p.avgPrice) / p.avgPrice) * 100 : 0;
-              const isHovered = hoveredId === p.id;
-              return (
-                <div
-                  key={p.id}
-                  style={{ display: 'flex', alignItems: 'center', height: ROW_HEIGHT.relaxed, borderBottom: BORDER.standard, paddingLeft: '8px', position: 'relative', background: isHovered ? COLOR.interactive.hover : 'transparent', transition: 'background 80ms' }}
-                  onMouseEnter={() => setHoveredId(p.id)}
-                  onMouseLeave={() => setHoveredId(null)}
-                >
-                  <span style={{ flex: 1, fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm, fontWeight: TYPE.weight.medium, color: COLOR.text.primary }}>{p.symbol}</span>
-                  <span style={{ width: '40px', textAlign: 'right', paddingRight: '6px', fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm, color: COLOR.text.secondary }}>{p.quantity}</span>
-                  <span style={{ width: '64px', textAlign: 'right', paddingRight: '6px', fontFamily: TYPE.family.mono, fontSize: TYPE.size.xs, color: COLOR.text.muted }}>{p.avgPrice.toFixed(2)}</span>
-                  <span style={{ width: '64px', textAlign: 'right', paddingRight: '6px', fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm, color: COLOR.text.primary }}>{p.ltp.toFixed(2)}</span>
-                  <div style={{ width: '96px', textAlign: 'right', paddingRight: '6px', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-                    <Change value={p.pnl} format="absolute" size="sm" />
-                    <Change value={pct} format="percent" size="xs" />
-                  </div>
-                  <div style={{ width: 80, minWidth: 80 }} />
-                  <HoverActions
-                    isVisible={isHovered}
-                    onInfo={() => openPositionDetails(p.raw)}
-                    onBuy={() => { setSelectedSymbol({ ticker: p.symbol, instrument_key: p.instrumentKey } as any); setTimeout(() => openOrderModal('BUY'), 0); }}
-                    onSell={() => { setSelectedSymbol({ ticker: p.symbol, instrument_key: p.instrumentKey } as any); setTimeout(() => openOrderModal('SELL'), 0); }}
-                  />
-                </div>
-              );
-            })}
-          </div>
-          <div style={{ height: '32px', padding: '0 12px', background: COLOR.bg.surface, borderTop: BORDER.strong, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <DataTable
+            data={normalizedPositions}
+            columns={columns}
+            rowHeight="relaxed"
+            onRowMouseEnter={(_, idx) => setHoveredIndex(idx)}
+            onRowMouseLeave={() => setHoveredIndex(null)}
+          />
+          <Frame variant="status" style={{ height: '32px', padding: '0 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
             <Text size="xs" color="muted" weight="bold" style={{ letterSpacing: '0.05em' }}>Total PnL</Text>
             <Change value={totalPnl} format="absolute" size="sm" weight="bold" />
-          </div>
+          </Frame>
         </>
       )}
-    </div>
-  );
-};
-
-const ORDERS_COL_WIDTHS: Record<string, number> = {
-  'Time': 60,
-  'Symbol': 130,
-  'Side': 40,
-  'Qty': 60,
-  'Avg Px': 80,
-  'Status': 150
-};
-
-const OrdersRow: React.FC<{ order: any }> = ({ order }) => {
-  const [hovered, setHovered] = useState(false);
-  const { openModifyModal, openOrderDetails, openOrderModal } = useLayoutStore();
-  const { setSelectedSymbol } = useSelectionStore();
-  const { accessToken, prices, instrumentMeta } = useUpstoxStore();
-  const { addToast } = useToastStore();
-
-  const raw = order.raw || {};
-  const isCancellable = ['OPEN', 'PENDING', 'PUT ORDER REQ RECEIVED', 'TRIGGER PENDING', 'AFTER MARKET ORDER REQ RECEIVED'].includes(order.status);
-
-  const resolveSymbol = () => {
-    const key = String(raw.instrument_token || '');
-    const meta = instrumentMeta[key] || { ticker: order.symbol, name: order.symbol, exchange: raw.exchange };
-    return buildSymbolFromFeed(key, prices[key], meta);
-  };
-
-  const handleCancel = async () => {
-    if (!accessToken) return;
-    try {
-      const res = await upstoxApi.cancelOrder(accessToken, order.id);
-      if (res.status === 'success') addToast('CANCEL REQUEST SENT', 'info');
-      else addToast(`CANCEL FAILED: ${res.errors?.[0]?.message}`, 'error');
-    } catch (err: any) {
-      addToast(`ERROR: ${err.response?.data?.errors?.[0]?.message || 'Service unavailable'}`, 'error');
-    }
-  };
-
-  return (
-    <div
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        height: ROW_HEIGHT.default,
-        borderBottom: BORDER.standard,
-        position: 'relative',
-        background: hovered ? COLOR.interactive.hover : 'transparent',
-        transition: 'background 80ms linear',
-        minWidth: 'fit-content'
-      }}
-    >
-      <div style={{ width: 60, minWidth: 60, paddingLeft: '12px', fontFamily: TYPE.family.mono, fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.bold }}>
-        {order.time}
-      </div>
-      <div style={{
-        width: 130, minWidth: 130, padding: '0 12px',
-        fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm, fontWeight: 'bold', color: COLOR.text.primary,
-        position: 'sticky', left: 0, zIndex: 10,
-        background: hovered ? COLOR.interactive.hover : COLOR.bg.base,
-        borderRight: BORDER.standard
-      }}>
-        {order.symbol}
-      </div>
-      <div style={{ width: 40, minWidth: 40, textAlign: 'center', fontFamily: TYPE.family.mono, fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black, color: order.side === 'BUY' ? COLOR.semantic.up : COLOR.semantic.down }}>
-        {order.side === 'BUY' ? 'B' : 'S'}
-      </div>
-      <div style={{ width: 60, minWidth: 60, textAlign: 'right', paddingRight: '12px', fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm, color: COLOR.text.secondary }}>
-        {order.quantity}
-      </div>
-      <div style={{ width: 80, minWidth: 80, textAlign: 'right', paddingRight: '12px', fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm, color: COLOR.text.primary }}>
-        {Number(order.price || 0).toFixed(2)}
-      </div>
-      <div style={{ width: 150, minWidth: 150, textAlign: 'right', paddingRight: '12px' }}>
-        <Badge label={order.status} variant={order.statusVariant} />
-      </div>
-
-      {/* Spacer so HoverActions don't overlap badge */}
-      <div style={{ width: 100, minWidth: 100 }} />
-
-      <HoverActions
-        isVisible={hovered}
-        onInfo={() => openOrderDetails(order)}
-        onBuy={() => { setSelectedSymbol(resolveSymbol()); setTimeout(() => openOrderModal('BUY'), 0); }}
-        onSell={() => { setSelectedSymbol(resolveSymbol()); setTimeout(() => openOrderModal('SELL'), 0); }}
-        extraActions={isCancellable ? (
-          <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); openModifyModal(order); }} style={{ padding: '0 4px', color: COLOR.text.primary }} title="Modify">
-            <Edit2 size={14} />
-          </Button>
-        ) : undefined}
-        onDelete={isCancellable ? () => { void handleCancel(); } : undefined}
-      />
-    </div>
+    </WidgetShell>
   );
 };
 
 export const OrdersWidget: React.FC = () => {
   const orders = useUpstoxStore((s) => s.orders);
+  const prices = useUpstoxStore((s) => s.prices);
   const instrumentMeta = useUpstoxStore((s) => s.instrumentMeta);
   const { accessToken } = useUpstoxStore();
   const { addToast } = useToastStore();
-  const headerRef = React.useRef<HTMLDivElement>(null);
-  const contentRef = React.useRef<HTMLDivElement>(null);
+  const { openModifyModal, openOrderDetails, openOrderModal } = useLayoutStore();
+  const { setSelectedSymbol } = useSelectionStore();
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
   const handleCancelAll = async () => {
       const pendingIds = orders
@@ -347,10 +246,22 @@ export const OrdersWidget: React.FC = () => {
       }
   };
 
-  const syncScroll = () => {
-    if (contentRef.current && headerRef.current) {
-        headerRef.current.scrollLeft = contentRef.current.scrollLeft;
+  const handleCancelOrder = async (order: any) => {
+    if (!accessToken) return;
+    try {
+      const res = await upstoxApi.cancelOrder(accessToken, order.id);
+      if (res.status === 'success') addToast('CANCEL REQUEST SENT', 'info');
+      else addToast(`CANCEL FAILED: ${res.errors?.[0]?.message}`, 'error');
+    } catch (err: any) {
+      addToast(`ERROR: ${err.response?.data?.errors?.[0]?.message || 'Service unavailable'}`, 'error');
     }
+  };
+
+  const resolveSymbol = (order: any) => {
+    const raw = order.raw || {};
+    const key = String(raw.instrument_token || '');
+    const meta = instrumentMeta[key] || { ticker: order.symbol, name: order.symbol, exchange: raw.exchange };
+    return buildSymbolFromFeed(key, prices[key], meta);
   };
 
   const normalizedOrders = useMemo(
@@ -390,109 +301,122 @@ export const OrdersWidget: React.FC = () => {
     [instrumentMeta, orders]
   );
 
-  const cols = ['Time', 'Symbol', 'Side', 'Qty', 'Avg Px', 'Status'];
+  const isCancellable = (order: any) =>
+    ['OPEN', 'PENDING', 'PUT ORDER REQ RECEIVED', 'TRIGGER PENDING', 'AFTER MARKET ORDER REQ RECEIVED'].includes(order.status);
+
+  const columns = [
+    {
+      key: 'symbol',
+      label: 'SYMBOL',
+      width: 128,
+      render: (_: any, o: any) => <Text weight="bold" size="sm" color="primary">{o.symbol}</Text>,
+    },
+    {
+      key: 'time',
+      label: 'TIME',
+      width: 60,
+      render: (_: any, o: any) => <Text size="xs" color="muted" weight="bold">{o.time}</Text>,
+    },
+    {
+      key: 'side',
+      label: 'SIDE',
+      width: 44,
+      align: 'center' as const,
+      render: (_: any, o: any) => (
+        <Text size="xs" weight="black" style={{ color: o.side === 'BUY' ? COLOR.semantic.up : COLOR.semantic.down }}>
+          {o.side === 'BUY' ? 'B' : 'S'}
+        </Text>
+      ),
+    },
+    {
+      key: 'quantity',
+      label: 'QTY',
+      width: 56,
+      align: 'right' as const,
+      render: (_: any, o: any) => <Text size="sm" color="secondary">{o.quantity}</Text>,
+    },
+    {
+      key: 'price',
+      label: 'AVG PX',
+      width: 78,
+      align: 'right' as const,
+      render: (_: any, o: any) => <Text size="sm" color="primary">{Number(o.price || 0).toFixed(2)}</Text>,
+    },
+    {
+      key: 'status',
+      label: 'STATUS',
+      width: 140,
+      align: 'right' as const,
+      render: (_: any, o: any) => <Badge label={o.status} variant={o.statusVariant} />,
+    },
+    {
+      key: 'actions',
+      label: '',
+      width: 150,
+      render: (_: any, o: any, idx: number) => (
+        <HoverActions
+          isVisible={hoveredIndex === idx}
+          onInfo={() => openOrderDetails(o)}
+          onBuy={() => { setSelectedSymbol(resolveSymbol(o)); setTimeout(() => openOrderModal('BUY'), 0); }}
+          onSell={() => { setSelectedSymbol(resolveSymbol(o)); setTimeout(() => openOrderModal('SELL'), 0); }}
+          extraActions={isCancellable(o) ? (
+            <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); openModifyModal(o); }} style={{ padding: '0 4px', color: COLOR.text.primary }} title="Modify">
+              <Edit2 size={14} />
+            </Button>
+          ) : undefined}
+          onDelete={isCancellable(o) ? () => { void handleCancelOrder(o); } : undefined}
+        />
+      ),
+    },
+  ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: COLOR.bg.base }}>
+    <WidgetShell>
       {normalizedOrders.length === 0 ? (
-        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <EmptyState 
-                icon={<ShoppingBag size={48} color={COLOR.text.muted} strokeWidth={1} />} 
-                message="No active orders" 
-                subMessage="Your trading activity for the day will appear here once initiated."
-            />
-        </div>
+        <EmptyState
+          icon={<ShoppingBag size={48} color={COLOR.text.muted} strokeWidth={1} />}
+          message="No active orders"
+          subMessage="Your trading activity for the day will appear here once initiated."
+        />
       ) : (
         <>
-            <div style={{ height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', padding: '0', borderBottom: BORDER.standard, flexShrink: 0, background: COLOR.bg.base }}>
-                <Tooltip content="Cancel all orders" position="left">
-                    <button 
-                        onClick={handleCancelAll}
-                        className="hover:bg-zinc-800"
-                        style={{ 
-                            background: 'none', 
-                            border: 'none',
-                            color: COLOR.semantic.down, 
-                            height: '32px',
-                            width: '32px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            cursor: 'pointer',
-                            transition: 'all 0.1s linear',
-                            padding: 0
-                        }}
-                    >
-                        <Trash2 size={16} />
-                    </button>
-                </Tooltip>
-            </div>
-
-            <div 
-                ref={headerRef}
-                style={{ display: 'flex', height: ROW_HEIGHT.header, background: COLOR.bg.surface, borderBottom: BORDER.standard, flexShrink: 0, overflow: 'hidden' }}
-            >
-                {cols.map(c => (
-                    <div 
-                        key={c} 
-                        style={{ 
-                            width: ORDERS_COL_WIDTHS[c], 
-                            minWidth: ORDERS_COL_WIDTHS[c], 
-                            display: 'flex', 
-                            alignItems: 'center', 
-                            justifyContent: c === 'Symbol' ? 'flex-start' : 'flex-end',
-                            fontFamily: TYPE.family.mono,
-                            fontSize: TYPE.size.xs,
-                            fontWeight: TYPE.weight.bold,
-                            color: COLOR.text.muted,
-                            letterSpacing: '0.05em',
-                            padding: '0 12px',
-                            position: c === 'Symbol' ? 'sticky' : 'static',
-                            left: c === 'Symbol' ? 0 : 'auto',
-                            zIndex: c === 'Symbol' ? 20 : 1,
-                            background: COLOR.bg.surface,
-                            borderRight: BORDER.standard
-                        }}
-                    >
-                        {c}
-                    </div>
-                ))}
-                <div style={{ width: 100, minWidth: 100, flexShrink: 0, background: COLOR.bg.surface }} />
-            </div>
-            <div 
-                ref={contentRef}
-                onScroll={syncScroll}
-                style={{ flex: 1, overflow: 'auto' }}
-                className="custom-scrollbar"
-            >
-                <div style={{ minWidth: 'fit-content' }}>
-                    {normalizedOrders.map((o) => (
-                        <OrdersRow key={o.id} order={o} />
-                    ))}
-                </div>
-            </div>
+          <div style={{ height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', padding: '0 6px', borderBottom: BORDER.standard, flexShrink: 0 }}>
+            <Tooltip content="Cancel all orders" position="left">
+              <Button size="sm" variant="ghost" onClick={handleCancelAll} style={{ color: COLOR.semantic.down, padding: '0 6px' }} title="Cancel all orders">
+                <Trash2 size={16} />
+              </Button>
+            </Tooltip>
+          </div>
+          <DataTable
+            data={normalizedOrders}
+            columns={columns}
+            rowHeight="default"
+            stickyFirstColumn
+            onRowMouseEnter={(_, idx) => setHoveredIndex(idx)}
+            onRowMouseLeave={() => setHoveredIndex(null)}
+          />
         </>
       )}
-    </div>
+    </WidgetShell>
   );
 };
 
 export const PortfolioWidget: React.FC = () => (
-  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', background: COLOR.bg.surface, gap: '8px' }}>
-    <span style={{ fontFamily: TYPE.family.mono, fontSize: TYPE.size.xs, color: COLOR.text.muted, letterSpacing: TYPE.letterSpacing.caps,  }}>
+  <WidgetShell variant="surface" style={{ alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+    <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, letterSpacing: TYPE.letterSpacing.caps }}>
       PORTFOLIO ANALYTICS
     </span>
-    <span style={{ fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm, color: COLOR.text.secondary }}>
+    <span style={{ fontSize: TYPE.size.sm, color: COLOR.text.secondary }}>
       No portfolio analytics data available.
     </span>
-  </div>
+  </WidgetShell>
 );
 
 export const BasketWidget: React.FC = () => (
-  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', background: COLOR.bg.surface, gap: '6px' }}>
-    <span style={{ fontFamily: TYPE.family.mono, fontSize: TYPE.size.xs, color: COLOR.text.muted, letterSpacing: TYPE.letterSpacing.caps,  }}>
+  <WidgetShell variant="surface" style={{ alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+    <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, letterSpacing: TYPE.letterSpacing.caps }}>
       BASKET ORDERS
     </span>
-    <span style={{ fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm, color: COLOR.text.secondary }}>Batch multiple orders for simultaneous execution.</span>
-  </div>
+    <span style={{ fontSize: TYPE.size.sm, color: COLOR.text.secondary }}>Batch multiple orders for simultaneous execution.</span>
+  </WidgetShell>
 );

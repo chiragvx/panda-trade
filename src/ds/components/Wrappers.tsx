@@ -1,4 +1,5 @@
 import React from 'react';
+import { Button, Frame } from 'react95';
 import { BORDER, COLOR, MOTION, SIZE, SPACE, TYPE } from '../tokens';
 import { Dot } from './Dot';
 import { humanizeLabel, maybeHumanizeNode } from '../textFormat';
@@ -13,15 +14,27 @@ const TONE_COLORS: Record<WrapperTone, { border: string; fg: string; bg: string 
     bg: COLOR.bg.elevated,
   },
   accent: {
-    border: `${COLOR.semantic.info}66`,
+    border: `color-mix(in srgb, ${COLOR.semantic.info} 40%, transparent)`,
     fg: COLOR.semantic.info,
-    bg: `${COLOR.semantic.info}14`,
+    bg: `color-mix(in srgb, ${COLOR.semantic.info} 8%, transparent)`,
   },
   semantic: {
-    border: `${COLOR.semantic.up}44`,
+    border: `color-mix(in srgb, ${COLOR.semantic.up} 27%, transparent)`,
     fg: COLOR.semantic.up,
-    bg: `${COLOR.semantic.up}14`,
+    bg: `color-mix(in srgb, ${COLOR.semantic.up} 8%, transparent)`,
   },
+};
+
+// Used instead of TONE_COLORS whenever a wrapper sits on top of a react95
+// blue titlebar (WindowHeader) instead of the usual grey chrome — keeps icon/
+// text legible against `theme.headerBackground` without touching the
+// titlebar's own background/border (owned entirely by react95).
+const INVERT_TONE: { border: string; fg: string; bg: string } = {
+  border: 'rgba(254, 254, 254, 0.4)',
+  // text.onHeader, not text.inverse — canvasTextInvert isn't guaranteed to contrast against
+  // headerBackground (verified: 8/59 themes fail even a lenient 3:1 threshold there).
+  fg: COLOR.text.onHeader,
+  bg: 'rgba(254, 254, 254, 0.16)',
 };
 
 const BOX_SIZES: Record<WrapperSize, string> = {
@@ -35,6 +48,8 @@ export interface IconWrapperProps {
   tone?: WrapperTone;
   size?: WrapperSize;
   active?: boolean;
+  /** Render on the light-on-blue palette used inside a react95 WindowHeader titlebar. */
+  invert?: boolean;
   style?: React.CSSProperties;
 }
 
@@ -43,9 +58,10 @@ export const IconWrapper: React.FC<IconWrapperProps> = ({
   tone = 'neutral',
   size = 'sm',
   active = false,
+  invert = false,
   style,
 }) => {
-  const palette = active ? TONE_COLORS.accent : TONE_COLORS[tone];
+  const palette = invert ? INVERT_TONE : active ? TONE_COLORS.accent : TONE_COLORS[tone];
   return (
     <div
       style={{
@@ -73,6 +89,8 @@ export interface LogoWrapperProps {
   children?: React.ReactNode;
   tone?: WrapperTone;
   height?: string;
+  /** Render on the light-on-blue palette used inside a react95 WindowHeader titlebar. */
+  invert?: boolean;
   style?: React.CSSProperties;
 }
 
@@ -82,9 +100,10 @@ export const LogoWrapper: React.FC<LogoWrapperProps> = ({
   children,
   tone = 'accent',
   height = SIZE.wrapper.icon,
+  invert = false,
   style,
 }) => {
-  const palette = TONE_COLORS[tone];
+  const palette = invert ? INVERT_TONE : TONE_COLORS[tone];
   return (
     <div
       style={{
@@ -109,6 +128,8 @@ export interface HeaderStackProps {
   subtitle?: React.ReactNode;
   capsSubtitle?: boolean;
   align?: 'left' | 'center' | 'right';
+  /** Render on the light-on-blue palette used inside a react95 WindowHeader titlebar. */
+  invert?: boolean;
   style?: React.CSSProperties;
 }
 
@@ -117,6 +138,7 @@ export const HeaderStack: React.FC<HeaderStackProps> = ({
   subtitle,
   capsSubtitle = false,
   align = 'left',
+  invert = false,
   style,
 }) => (
   <div
@@ -130,12 +152,12 @@ export const HeaderStack: React.FC<HeaderStackProps> = ({
       ...style,
     }}
   >
+    {/* Heading text, not tabular data — inherits ms_sans_serif from body rather than hardcoding a fontFamily. */}
     <span
       style={{
-        fontFamily: TYPE.family.mono,
         fontSize: TYPE.size.sm,
         fontWeight: TYPE.weight.bold,
-        color: COLOR.text.primary,
+        color: invert ? COLOR.text.onHeader : COLOR.text.primary,
         lineHeight: TYPE.lineHeight.tight,
         letterSpacing: TYPE.letterSpacing.tight,
         whiteSpace: 'nowrap',
@@ -148,10 +170,9 @@ export const HeaderStack: React.FC<HeaderStackProps> = ({
     {subtitle ? (
       <span
         style={{
-          fontFamily: TYPE.family.mono,
           fontSize: TYPE.size.xs,
           fontWeight: TYPE.weight.medium,
-          color: COLOR.text.muted,
+          color: invert ? COLOR.text.onHeader : COLOR.text.muted,
           lineHeight: TYPE.lineHeight.tight,
           letterSpacing: capsSubtitle ? TYPE.letterSpacing.wide : TYPE.letterSpacing.normal,
           textTransform: 'none',
@@ -173,6 +194,8 @@ export interface BrandLockupProps {
   subtitle?: React.ReactNode;
   tone?: WrapperTone;
   active?: boolean;
+  /** Render on the light-on-blue palette used inside a react95 WindowHeader titlebar. */
+  invert?: boolean;
   style?: React.CSSProperties;
 }
 
@@ -183,6 +206,7 @@ export const BrandLockup: React.FC<BrandLockupProps> = ({
   subtitle,
   tone = 'neutral',
   active = false,
+  invert = false,
   style,
 }) => (
   <div
@@ -194,9 +218,9 @@ export const BrandLockup: React.FC<BrandLockupProps> = ({
       ...style,
     }}
   >
-    {logo ? <LogoWrapper tone={tone}>{logo}</LogoWrapper> : null}
-    {!logo && icon ? <IconWrapper icon={icon} tone={tone} active={active} /> : null}
-    <HeaderStack title={title} subtitle={subtitle} />
+    {logo ? <LogoWrapper tone={tone} invert={invert}>{logo}</LogoWrapper> : null}
+    {!logo && icon ? <IconWrapper icon={icon} tone={tone} active={active} invert={invert} /> : null}
+    <HeaderStack title={title} subtitle={subtitle} invert={invert} />
   </div>
 );
 
@@ -211,29 +235,31 @@ export const ActionWrapper = React.forwardRef<HTMLButtonElement, ActionWrapperPr
     const palette = active ? TONE_COLORS.accent : TONE_COLORS[tone];
     const box = size === 'sm' ? SIZE.wrapper.headerAction : SIZE.wrapper.headerActionLg;
     return (
-      <button
+      // A real react95 Button gives the icon its own raised/pressed Win95 bevel and
+      // handles hover/active/disabled chrome natively — only layout (size) and icon
+      // tint are set here, the button's own border/background is left untouched.
+      // variant="thin" (not the default) matters here: react95's default-variant Button
+      // fills its active state with a hatched dither pattern that can visually swallow a
+      // small icon glyph on some themes — "thin" gives the same authentic pressed look via
+      // a border/bevel change instead, with nothing drawn over the icon.
+      <Button
         ref={ref}
-        {...rest}
-        className={`hover:bg-interactive-hover ${className ?? ''}`.trim()}
+        variant="thin"
+        square
+        size="sm"
+        active={active}
+        className={className}
         style={{
           width: box,
           height: box,
-          border: 'none',
-          background: active ? palette.bg : 'transparent',
           color: palette.fg,
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          cursor: rest.disabled ? 'not-allowed' : 'pointer',
-          opacity: rest.disabled ? 0.45 : 1,
           flexShrink: 0,
-          padding: 0,
-          transition: `background ${MOTION.duration.hover} ${MOTION.easing.standard}, color ${MOTION.duration.hover} ${MOTION.easing.standard}`,
           ...style,
         }}
+        {...rest}
       >
         {children}
-      </button>
+      </Button>
     );
   }
 );
@@ -248,13 +274,15 @@ interface FieldWrapperProps {
 }
 
 export const FieldWrapper: React.FC<FieldWrapperProps> = ({ prefix, suffix, children, style }) => (
-  <div
+  // A react95 Frame variant="field" is the real sunken Win95 text-entry well (white
+  // canvas + inset bevel) — only layout is set here, its own border/background is
+  // left to the component.
+  <Frame
+    variant="field"
     style={{
       display: 'flex',
       alignItems: 'stretch',
       width: '100%',
-      border: BORDER.standard,
-      background: COLOR.bg.surface,
       minHeight: SIZE.shell.toolbar,
       ...style,
     }}
@@ -270,7 +298,7 @@ export const FieldWrapper: React.FC<FieldWrapperProps> = ({ prefix, suffix, chil
         {suffix}
       </div>
     ) : null}
-  </div>
+  </Frame>
 );
 
 interface MetricWrapperProps {
@@ -306,9 +334,9 @@ export const MetricWrapper: React.FC<MetricWrapperProps> = ({
         ...style,
       }}
     >
+      {/* Caption label, not tabular data — inherits ms_sans_serif rather than hardcoding a fontFamily. */}
       <span
         style={{
-          fontFamily: TYPE.family.mono,
           fontSize: TYPE.size.xs,
           fontWeight: TYPE.weight.bold,
           color: COLOR.text.muted,
@@ -318,6 +346,7 @@ export const MetricWrapper: React.FC<MetricWrapperProps> = ({
       >
         {maybeHumanizeNode(label)}
       </span>
+      {/* The metric's actual value is numeric/tabular — keeps mono for column alignment. */}
       <span
         style={{
           fontFamily: TYPE.family.mono,
@@ -370,9 +399,9 @@ export const StatusWrapper: React.FC<StatusWrapperProps> = ({
       }}
     >
       {withDot ? <Dot color={tone === 'accent' ? 'info' : (tone as any)} size={6} /> : null}
+      {/* Status label, not tabular data — inherits ms_sans_serif rather than hardcoding a fontFamily. */}
       <span
         style={{
-          fontFamily: TYPE.family.mono,
           fontSize: TYPE.size.xs,
           fontWeight: TYPE.weight.bold,
           color,

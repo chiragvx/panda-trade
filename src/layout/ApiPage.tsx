@@ -1,4 +1,6 @@
 import React from 'react';
+import { X } from 'lucide-react';
+import { Button, Frame, Window, WindowContent, WindowHeader } from 'react95';
 import { ApiDashboard } from './ApiDashboard';
 import { SoupShader } from './SoupShader';
 import { COLOR } from '../ds';
@@ -19,9 +21,21 @@ export const ApiPage: React.FC<ApiPageProps> = ({ integrated = false }) => {
         background: COLOR.bg.base,
       }}
     >
-      {/* Left: Three.js "Soup" shader panel */}
-      <div style={{ width: '45%', flexShrink: 0, position: 'relative' }}>
-        <SoupShader style={{ width: '100%', height: '100%', display: 'block' }} />
+      {/* Left: Three.js "Soup" shader panel, dressed as a Win95 viewport window */}
+      <div style={{ width: '45%', flexShrink: 0, position: 'relative', display: 'flex', padding: '10px', boxSizing: 'border-box' }}>
+        <Window shadow style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+          <WindowHeader style={{ flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span>Soup Visualizer.exe</span>
+            <Button square size="sm" disabled title="Display only">
+              <X size={12} />
+            </Button>
+          </WindowHeader>
+          <WindowContent style={{ flex: 1, minHeight: 0, padding: '8px', display: 'flex' }}>
+            <Frame variant="field" style={{ flex: 1, minWidth: 0, display: 'flex', padding: 0, overflow: 'hidden' }}>
+              <SoupShader style={{ width: '100%', height: '100%', display: 'block' }} />
+            </Frame>
+          </WindowContent>
+        </Window>
       </div>
 
       {/* Divider */}

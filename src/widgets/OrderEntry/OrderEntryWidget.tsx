@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { TabNode } from 'flexlayout-react';
+import { NumberInput } from 'react95';
 import { useSelectionStore, useLayoutStore } from '../../store/useStore';
 import { useUpstoxStore } from '../../store/useUpstoxStore';
+import { useConditionalOrderStore } from '../../store/useConditionalOrderStore';
 import { upstoxApi } from '../../services/upstoxApi';
 import { useToastStore } from '../../components/ToastContainer';
-import { ChevronUp, ChevronDown, RotateCcw, Search, ArrowRight, Wallet } from 'lucide-react';
+import { RotateCcw, Search, ArrowRight, Wallet, Target } from 'lucide-react';
 import {
     COLOR, BORDER, SPACE, LAYOUT, ROW_HEIGHT,
     WidgetShell,
@@ -25,45 +27,7 @@ interface OrderWidgetProps {
     node?: TabNode;
 }
 
-const CONTROL_H = ROW_HEIGHT.relaxed; // 36px — matches Button md
-
-const StepperRow: React.FC<{
-    value: string | number;
-    onChange: (v: string) => void;
-    onDecrement: () => void;
-    onIncrement: () => void;
-    disabled?: boolean;
-    inputType?: string;
-}> = ({ value, onChange, onDecrement, onIncrement, disabled, inputType = 'text' }) => (
-    <div style={{ display: 'flex', border: BORDER.standard, height: CONTROL_H, background: disabled ? 'transparent' : COLOR.bg.elevated }}>
-        <ActionWrapper size="md" onClick={onDecrement} disabled={disabled} style={{ height: '100%', width: CONTROL_H, borderRight: BORDER.standard }}>
-            <ChevronDown size={13} />
-        </ActionWrapper>
-        <input
-            type={inputType}
-            disabled={disabled}
-            value={value}
-            onChange={e => onChange(e.target.value)}
-            style={{
-                flex: 1,
-                border: 'none',
-                background: 'transparent',
-                color: disabled ? COLOR.text.muted : COLOR.text.primary,
-                textAlign: 'center',
-                fontSize: '0.75rem',
-                fontWeight: '600',
-                outline: 'none',
-                fontFamily: 'inherit',
-                padding: 0,
-                MozAppearance: 'textfield' as any,
-            }}
-            className="oe-no-spin"
-        />
-        <ActionWrapper size="md" onClick={onIncrement} disabled={disabled} style={{ height: '100%', width: CONTROL_H, borderLeft: BORDER.standard }}>
-            <ChevronUp size={13} />
-        </ActionWrapper>
-    </div>
-);
+const CONTROL_H = ROW_HEIGHT.relaxed; // 36px — matches Button md, and react95's own NumberInput/TextInput field height
 
 export const OrderEntryWidget: React.FC<OrderWidgetProps> = ({ node }) => {
     const { selectedSymbol, setSelectedSymbol } = useSelectionStore();
@@ -155,12 +119,6 @@ export const OrderEntryWidget: React.FC<OrderWidgetProps> = ({ node }) => {
 
     return (
         <WidgetShell>
-            <style dangerouslySetInnerHTML={{ __html: `
-                .oe-no-spin::-webkit-outer-spin-button,
-                .oe-no-spin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-                .oe-no-spin { -moz-appearance: textfield; }
-            `}} />
-
             {showSearch && (
                 <div style={{ padding: SPACE[2], background: COLOR.bg.elevated, borderBottom: BORDER.standard }}>
                     <WidgetSymbolSearch onSelect={(res) => {
@@ -177,6 +135,23 @@ export const OrderEntryWidget: React.FC<OrderWidgetProps> = ({ node }) => {
                     {selectedSymbol?.ticker || '---'}
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[1], flexShrink: 0 }}>
+                    <ActionWrapper
+                        onClick={() => {
+                            if (!selectedSymbol?.instrument_key) { addToast('SELECT A SYMBOL FIRST', 'error'); return; }
+                            useConditionalOrderStore.getState().open({
+                                ticker: selectedSymbol.ticker,
+                                instrumentKey: selectedSymbol.instrument_key,
+                                side,
+                                quantity: qty,
+                                product: productType,
+                                ltp: currentLtp,
+                            });
+                        }}
+                        title="Conditional order (GTT)"
+                        aria-label="Conditional order (GTT)"
+                    >
+                        <Target size={13} />
+                    </ActionWrapper>
                     <ActionWrapper onClick={() => setShowSearch(!showSearch)} active={showSearch}>
                         <Search size={13} />
                     </ActionWrapper>
@@ -238,32 +213,34 @@ export const OrderEntryWidget: React.FC<OrderWidgetProps> = ({ node }) => {
                 </FormField>
 
                 <FormField label="Quantity">
-                    <StepperRow
-                        inputType="number"
+                    <NumberInput
                         value={qty}
-                        onChange={v => setQty(parseInt(v) || 0)}
-                        onDecrement={() => setQty(q => Math.max(1, q - 1))}
-                        onIncrement={() => setQty(q => q + 1)}
+                        min={1}
+                        step={1}
+                        onChange={(v) => setQty(Math.max(1, Math.round(Number.isFinite(v) ? v : 1)))}
+                        width="100%"
                     />
                 </FormField>
 
                 <FormField label={orderType === 'MARKET' ? 'Estimated price' : 'Price'}>
-                    <StepperRow
-                        value={orderType === 'MARKET' ? currentLtp.toFixed(2) : price}
-                        onChange={v => setPrice(v)}
-                        onDecrement={() => setPrice(p => (parseFloat(p || '0') - 0.05).toFixed(2))}
-                        onIncrement={() => setPrice(p => (parseFloat(p || '0') + 0.05).toFixed(2))}
+                    <NumberInput
+                        value={orderType === 'MARKET' ? Number(currentLtp.toFixed(2)) : (parseFloat(price) || 0)}
+                        onChange={(v) => setPrice((Number.isFinite(v) ? v : 0).toFixed(2))}
+                        step={0.05}
+                        min={0}
                         disabled={orderType === 'MARKET'}
+                        width="100%"
                     />
                 </FormField>
 
                 {orderType.startsWith('SL') && (
                     <FormField label="Trigger price">
-                        <StepperRow
-                            value={triggerPrice}
-                            onChange={v => setTriggerPrice(v)}
-                            onDecrement={() => setTriggerPrice(p => (parseFloat(p || '0') - 0.05).toFixed(2))}
-                            onIncrement={() => setTriggerPrice(p => (parseFloat(p || '0') + 0.05).toFixed(2))}
+                        <NumberInput
+                            value={parseFloat(triggerPrice) || 0}
+                            onChange={(v) => setTriggerPrice((Number.isFinite(v) ? v : 0).toFixed(2))}
+                            step={0.05}
+                            min={0}
+                            width="100%"
                         />
                     </FormField>
                 )}
@@ -277,7 +254,7 @@ export const OrderEntryWidget: React.FC<OrderWidgetProps> = ({ node }) => {
             </div>
 
             {/* Footer */}
-            <div style={{ borderTop: BORDER.standard, background: COLOR.bg.base, flexShrink: 0 }}>
+            <div style={{ borderTop: BORDER.standard, background: COLOR.bg.surface, flexShrink: 0 }}>
                 <div style={{ padding: `${SPACE[2]} ${SPACE[3]}` }}>
                     <KeyValue
                         label="Required margin"

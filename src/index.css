@@ -6,29 +6,48 @@
 @tailwind utilities;
 
 :root {
-  --bg-base: #050505;
-  --bg-surface: #0a0a0a;
-  --bg-elevated: #111111;
-  --bg-overlay: #161616;
-  --bg-subtle: #1b1b1b;
-  --border: #242424;
+  /* Mirrors src/ds/tokens.ts COLOR and node_modules/react95/dist/themes/original.js */
+  --bg-base: #008080;
+  --text-on-base: #fefefe;
+  --bg-surface: #c6c6c6;
+  --bg-elevated: #d8d8d8;
+  --bg-overlay: #c6c6c6;
+  --bg-subtle: #dfdfdf;
+  --canvas: #ffffff;
+  --border: #848584;
+  --border-light: #dfdfdf;
+  --border-lightest: #fefefe;
+  --border-darkest: #0a0a0a;
 
-  --text-primary: #f5f5f5;
-  --text-secondary: #b8b8b8;
-  --text-muted: #6a6a6a;
-  --text-inverse: #050505;
+  --text-primary: #0a0a0a;
+  --text-secondary: #3c3c3c;
+  /* Computed to clear WCAG AA (4.5:1) against both --canvas and --bg-surface — see
+     ensureReadableMuted() in src/react95/themes.ts, which recomputes this per-theme
+     the instant React mounts. This static value is only the pre-JS first-paint default. */
+  --text-muted: #4d4e4d;
+  --text-inverse: #fefefe;
 
-  --color-up: #00c978;
-  --color-down: #ff4d6d;
-  --color-warning: #c89b2c;
-  --color-info: #ff7a1a;
-  --color-purple: #9c6bff;
+  /* Computed to clear WCAG AA (4.5:1) against both --canvas and --bg-surface while preserving
+     hue — see ensureReadableColor()/getSemanticColors() in src/react95/themes.ts, which
+     recomputes these per-theme the instant React mounts. Static pre-JS first-paint defaults. */
+  --color-up: rgb(7, 92, 37);
+  --color-down: rgb(165, 0, 24);
+  --color-warning: rgb(107, 78, 0);
+  --color-info: #060084;
+  --color-purple: #4b2e83;
+  --text-on-up: #fefefe;
+  --text-on-down: #fefefe;
+  --text-on-warning: #fefefe;
+  --text-on-header: #fefefe;
 
-  --interactive-hover: #131313;
-  --interactive-selected: #1a1108;
-  --interactive-focus: #ff7a1a;
+  --interactive-hover: #dfdfdf;
+  --interactive-selected: #060084;
+  --interactive-selected-text: #ffffff;
+  --interactive-focus: #fefe03;
+  --interactive-active: #000058;
 
   --font-mono: "JetBrains Mono", monospace;
+  --font-ui: 'ms_sans_serif', Tahoma, Arial, sans-serif;
 
   --text-xs: 0.75rem;
   --text-sm: 0.75rem;
@@ -45,8 +64,8 @@
   /* Nav button size — override to scale the entire navbar for accessibility */
   --nav-btn-size: 2.75rem;
 
-  /* Tab bar strip — slightly lighter than content so selected tab (bg-base) recedes visually */
-  --bg-tabbar: #242424;
+  /* Tab bar strip face — same grey as window face; selected tab (canvas white) sits above it */
+  --bg-tabbar: #c6c6c6;
 }
 
 @layer base {
@@ -60,7 +79,7 @@
     margin: 0;
     background: var(--bg-base);
     color: var(--text-primary);
-    font-family: var(--font-mono);
+    font-family: var(--font-ui);
     font-size: 1rem;
     line-height: 1.4;
     overflow-x: hidden;
@@ -79,20 +98,32 @@
   }
 
   ::selection {
-    background: rgba(255, 122, 26, 0.25);
-    color: var(--text-primary);
+    background: var(--interactive-selected);
+    color: var(--text-inverse);
   }
 
   *:focus-visible {
-    outline: 1px solid var(--interactive-focus);
+    outline: 1px dotted var(--interactive-focus);
     outline-offset: -1px;
   }
 }
 
-::-webkit-scrollbar { width: 4px; height: 4px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--border); }
-::-webkit-scrollbar-thumb:hover { background: var(--color-info); }
+/* Win95 chunky scrollbars — mirrors the ::-webkit-scrollbar rules in src/react95/theme.tsx */
+::-webkit-scrollbar { width: 16px; height: 16px; }
+::-webkit-scrollbar-corner { background: var(--bg-surface); }
+::-webkit-scrollbar-track {
+  background: var(--bg-surface);
+  box-shadow: inset 1px 1px var(--border), inset -1px -1px var(--border-light);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--bg-surface);
+  box-shadow:
+    inset -1px -1px var(--border-darkest),
+    inset 1px 1px var(--border-lightest),
+    inset -2px -2px var(--border),
+    inset 2px 2px var(--border-light);
+}
+::-webkit-scrollbar-button { display: none; }
 
 .no-scrollbar {
   scrollbar-width: none;
@@ -110,14 +141,21 @@
   bottom: 4px !important;
 }
 
+/* Each tabset reads as a Win95 window sitting on the desktop: raised outer bevel */
 .flexlayout__tabset {
   background: var(--bg-surface) !important;
-  border: 1px solid var(--border) !important;
+  border: none !important;
+  box-shadow:
+    inset -1px -1px var(--border-darkest),
+    inset 1px 1px var(--border-lightest),
+    inset -2px -2px var(--border),
+    inset 2px 2px var(--border-light) !important;
 }
 
 .flexlayout__tabset_header {
   background: var(--bg-tabbar) !important;
   border-bottom: 1px solid var(--border) !important;
+  box-shadow: 0 1px 0 var(--border-light) !important;
   height: 28px !important;
   min-height: 28px !important;
   padding: 0 !important;
@@ -250,12 +288,12 @@ div[class*="separator"] {
 .flexlayout__tab_button {
   height: 28px !important;
   padding: 0 10px !important;
-  font-family: var(--font-mono) !important;
+  font-family: var(--font-ui) !important;
   font-size: 11px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.03em !important;
+  font-weight: 400 !important;
+  letter-spacing: normal !important;
   text-transform: none !important;
-  color: var(--text-muted) !important;
+  color: var(--text-secondary) !important;
   border: none !important;
   border-right: 1px solid var(--border) !important;
   border-radius: 0 !important;
@@ -263,12 +301,17 @@ div[class*="separator"] {
   transition: color 80ms linear, background 80ms linear !important;
 }
 
+/* Selected tab reads as raised and welded to the content pane below it (no bottom edge) */
 .flexlayout__tab_button--selected {
   color: var(--text-primary) !important;
-  background: var(--bg-base) !important;
+  font-weight: bold !important;
+  background: var(--bg-surface) !important;
   border-bottom: none !important;
-  border-right: none !important;
-  border-radius: 6px 6px 0 0 !important;
+  border-right: 1px solid var(--border) !important;
+  border-radius: 0 !important;
+  box-shadow:
+    inset 1px 1px var(--border-lightest),
+    inset -1px 0 var(--border) !important;
   position: relative !important;
   z-index: 1 !important;
 }
@@ -290,28 +333,30 @@ div[class*="separator"] {
 }
 
 .flexlayout__tab {
-  background: var(--bg-base) !important;
+  background: var(--bg-surface) !important;
   border: none !important;
   padding: 0 !important;
   overflow: hidden !important;
 }
 
 .flexlayout__splitter {
-  background: var(--border) !important;
+  background: var(--bg-surface) !important;
+  box-shadow: inset 1px 1px var(--border-light), inset -1px -1px var(--border) !important;
   transition: background 80ms linear !important;
 }
 
-.flexlayout__splitter_vertical { width: 2px !important; }
-.flexlayout__splitter_horizontal { height: 2px !important; }
+.flexlayout__splitter_vertical { width: 6px !important; }
+.flexlayout__splitter_horizontal { height: 6px !important; }
 
 .flexlayout__splitter:hover,
 .flexlayout__splitter_drag {
   background: var(--color-info) !important;
+  box-shadow: none !important;
 }
 
 .flexlayout__drag_rect {
-  background: rgba(255, 122, 26, 0.08) !important;
-  border: 1px solid var(--color-info) !important;
+  background: rgba(6, 0, 132, 0.12) !important;
+  border: 2px solid var(--color-info) !important;
   border-radius: 0 !important;
 }
 

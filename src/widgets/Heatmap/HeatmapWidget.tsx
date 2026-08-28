@@ -1,7 +1,10 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
+import { Frame } from 'react95';
 import { useUpstoxStore } from '../../store/useUpstoxStore';
 import { useLayoutStore, useSelectionStore } from '../../store/useStore';
-import { COLOR, TYPE, BORDER, SPACE } from '../../ds/tokens';
+import { COLOR, TYPE, LAYOUT, SPACE } from '../../ds/tokens';
+import { Text } from '../../ds/components/Text';
+import { Toolbar } from '../../ds/components/Toolbar';
 import { motion } from 'framer-motion';
 
 export const HeatmapWidget: React.FC = () => {
@@ -103,25 +106,29 @@ export const HeatmapWidget: React.FC = () => {
   };
 
   return (
-    <div style={{ height: '100%', background: COLOR.bg.base, padding: SPACE[4], overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: SPACE[4], padding: '0 4px', alignItems: 'center' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                <span style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black, color: COLOR.text.primary, letterSpacing: TYPE.letterSpacing.caps,  }}>PORTFOLIO_HEATMAP</span>
-                <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontFamily: TYPE.family.mono, fontWeight: TYPE.weight.bold }}>SIZE=VALUE | COLOR=PNL%</span>
-            </div>
-            <div style={{ display: 'flex', gap: '16px' }}>
+    <div style={{ height: '100%', background: COLOR.bg.canvas, padding: SPACE[4], overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+       <Toolbar height={LAYOUT.widgetHeaderH} style={{ marginBottom: SPACE[4] }}>
+            <Toolbar.Left>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                <Text variant="label" color="primary">Portfolio Heatmap</Text>
+                <Text variant="caption">Size = Value · Color = P&amp;L%</Text>
+              </div>
+            </Toolbar.Left>
+            <Toolbar.Right>
+              <div style={{ display: 'flex', gap: '16px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <div style={{ width: '10px', height: '10px', background: COLOR.semantic.up, border: BORDER.standard, opacity: 0.6 }} />
-                    <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.black, letterSpacing: TYPE.letterSpacing.caps }}>PROFIT</span>
+                    <div style={{ width: '10px', height: '10px', background: COLOR.semantic.up, opacity: 0.6 }} />
+                    <Text variant="label">Profit</Text>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <div style={{ width: '10px', height: '10px', background: COLOR.semantic.down, border: BORDER.standard, opacity: 0.6 }} />
-                    <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.black, letterSpacing: TYPE.letterSpacing.caps }}>LOSS</span>
+                    <div style={{ width: '10px', height: '10px', background: COLOR.semantic.down, opacity: 0.6 }} />
+                    <Text variant="label">Loss</Text>
                 </div>
-            </div>
-       </div>
+              </div>
+            </Toolbar.Right>
+       </Toolbar>
 
-       <div ref={containerRef} style={{ flex: 1, position: 'relative', background: COLOR.bg.base, border: BORDER.standard }}>
+       <Frame ref={containerRef} variant="field" shadow style={{ flex: 1, position: 'relative' }}>
             {treemapData.map((h, i) => {
                 const color = getHeatColor(h.pnlPct);
                 const isLoss = h.pnl < 0;
@@ -157,7 +164,7 @@ export const HeatmapWidget: React.FC = () => {
                     </motion.div>
                 );
             })}
-       </div>
+       </Frame>
     </div>
   );
 };

@@ -1,8 +1,9 @@
 import React from 'react';
 import { useVWAP } from '../../hooks/useVWAP';
 import { useUpstoxStore } from '../../store/useUpstoxStore';
-import { COLOR, TYPE, BORDER, SPACE, Text, Badge, WidgetShell, Price } from '../../ds';
-import { Orbit, Info, TrendingUp, TrendingDown, Target, RefreshCw } from 'lucide-react';
+import { COLOR, TYPE, SPACE, Text, Badge, Button, WidgetShell, Price } from '../../ds';
+import { Frame, Hourglass } from 'react95';
+import { Orbit, Info, TrendingUp, TrendingDown, Target } from 'lucide-react';
 import { WidgetSymbolSearch } from '../../components/WidgetSearch/WidgetSymbolSearch';
 
 export const VWapWidget: React.FC = () => {
@@ -40,12 +41,14 @@ export const VWapWidget: React.FC = () => {
                             placeholder="SEARCH..." 
                         />
                         {localSymbol && (
-                            <button 
+                            <Button
+                                variant="ghost"
+                                size="xs"
                                 onClick={() => setLocalSymbol(null)}
-                                style={{ background: 'transparent', border: 'none', color: COLOR.semantic.down, fontSize: TYPE.size.xs, fontWeight: TYPE.weight.bold, cursor: 'pointer' }}
+                                style={{ color: COLOR.semantic.down }}
                             >
                                 RESET
-                            </button>
+                            </Button>
                         )}
                     </div>
                 </WidgetShell.Toolbar.Right>
@@ -63,7 +66,7 @@ export const VWapWidget: React.FC = () => {
                             </Text>
                         </div>
 
-                        <div style={{ width: '100%', maxWidth: '320px', background: COLOR.bg.surface, border: BORDER.standard, padding: SPACE[4], display: 'flex', flexDirection: 'column', gap: SPACE[3] }}>
+                        <Frame variant="field" style={{ width: '100%', maxWidth: '320px', padding: SPACE[4], display: 'flex', flexDirection: 'column', gap: SPACE[3] }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                 <Text size="sm" weight="bold" color="secondary">DISTANCE FROM VWAP</Text>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: isAbove ? COLOR.semantic.up : COLOR.semantic.down }}>
@@ -73,33 +76,32 @@ export const VWapWidget: React.FC = () => {
                                     </Text>
                                 </div>
                             </div>
-                            
-                            <div style={{ height: '4px', background: COLOR.bg.elevated, position: 'relative', borderRadius: '2px' }}>
-                                <div style={{ 
-                                    position: 'absolute', 
-                                    left: '50%', 
-                                    top: '-4px', 
-                                    width: '1px', 
-                                    height: '12px', 
-                                    background: COLOR.bg.border 
+
+                            <div style={{ height: '4px', background: COLOR.bg.elevated, position: 'relative' }}>
+                                <div style={{
+                                    position: 'absolute',
+                                    left: '50%',
+                                    top: '-4px',
+                                    width: '1px',
+                                    height: '12px',
+                                    background: COLOR.bg.border
                                 }} />
-                                <div style={{ 
-                                    position: 'absolute', 
+                                <div style={{
+                                    position: 'absolute',
                                     left: `${Math.max(5, Math.min(95, 50 + (diff * 5)))}%`, // Capped for UI
-                                    top: '-6px', 
-                                    width: '4px', 
-                                    height: '16px', 
+                                    top: '-6px',
+                                    width: '4px',
+                                    height: '16px',
                                     background: isAbove ? COLOR.semantic.up : COLOR.semantic.down,
-                                    borderRadius: '2px',
                                     transition: 'left 0.3s ease-out'
                                 }} />
                             </div>
-                            
+
                             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                                 <Text size="xs" color="muted" weight="black">BEARISH_ZONE</Text>
                                 <Text size="xs" color="muted" weight="black">BULLISH_ZONE</Text>
                             </div>
-                        </div>
+                        </Frame>
 
                         <div style={{ display: 'flex', gap: SPACE[4], alignItems: 'center' }}>
                             <Target size={16} color={COLOR.text.muted} />
@@ -113,19 +115,19 @@ export const VWapWidget: React.FC = () => {
                     </>
                 ) : (
                     <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: SPACE[4] }}>
-                        <RefreshCw size={32} className="animate-spin" color={COLOR.text.muted} style={{ opacity: 0.5 }} />
+                        <Hourglass size={32} />
                         <Text size="xs" color="muted" family="mono" weight="black">FETCHING_INTRADAY_VOLUMES...</Text>
                     </div>
                 )}
             </div>
 
-            <div style={{ height: '32px', padding: '0 12px', borderTop: BORDER.strong, display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: COLOR.bg.surface }}>
+            <Frame variant="status" style={{ height: '32px', padding: '0 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                    <Info size={12} color={COLOR.text.muted} />
                    <Text size="xs" color="muted" weight="bold">ALGO_SIGNAL: VWAP_CROSSOVER_TRACKER</Text>
                </div>
                <Badge label="V2_ANALYTICS" variant="info" />
-            </div>
+            </Frame>
         </WidgetShell>
     );
 };

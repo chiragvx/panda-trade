@@ -1,42 +1,22 @@
 import React from 'react';
 import { Database } from 'lucide-react';
 import { useSelectionStore } from '../../store/useStore';
-import { COLOR, TYPE, BORDER } from '../../ds/tokens';
+import { EmptyState, Badge } from '../../ds';
 
 export const GenericStub: React.FC<{ name: string; category: string }> = ({ name, category }) => {
   const { selectedSymbol } = useSelectionStore();
-  
+
   return (
-    <div style={{
-      display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-      height: '100%', background: COLOR.bg.surface, gap: '16px', padding: '24px',
-    }}>
-      <div style={{
-        width: '40px', height: '40px', borderRadius: '50%', background: 'rgba(255,255,255,0.05)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', color: COLOR.text.muted
-      }}>
-        <Database size={20} />
-      </div>
-      <div style={{ textAlign: 'center' }}>
-        <div style={{
-          fontFamily: TYPE.family.mono, fontSize: TYPE.size.xs, color: COLOR.text.muted,
-          letterSpacing: TYPE.letterSpacing.caps,  marginBottom: '8px',
-          fontWeight: TYPE.weight.black
-        }}>
-          {category} / {name}
-        </div>
-        <div style={{
-          fontFamily: TYPE.family.mono, fontSize: '12px', fontWeight: TYPE.weight.black,
-          color: COLOR.text.primary, 
-        }}>
-          NO_API_DATA_STREAM
-        </div>
-        {selectedSymbol && (
-          <div style={{ fontSize: TYPE.size.xs, color: COLOR.semantic.info, marginTop: '4px', fontFamily: TYPE.family.mono, fontWeight: TYPE.weight.bold, letterSpacing: TYPE.letterSpacing.caps }}>
-            LISTENING: {selectedSymbol.ticker}
-          </div>
-        )}
-      </div>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: '12px' }}>
+      <EmptyState
+        icon={<Database size={24} />}
+        message={`${category} / ${name}`}
+        subMessage="No live API data stream connected."
+        style={{ flex: 'none' }}
+      />
+      {selectedSymbol && (
+        <Badge label={`Listening: ${selectedSymbol.ticker}`} variant="info" />
+      )}
     </div>
   );
 };

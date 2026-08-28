@@ -3,11 +3,10 @@ import { useUpstoxStore } from '../../store/useUpstoxStore';
 import { upstoxApi } from '../../services/upstoxApi';
 import { upstoxWebSocket } from '../../services/upstoxWebSocket';
 import { Wallet, RefreshCw, XCircle, LayoutGrid, List } from 'lucide-react';
-import { 
-  COLOR, 
-  TYPE, 
-  SPACE, 
-  BORDER, 
+import {
+  COLOR,
+  SPACE,
+  BORDER,
   ROW_HEIGHT,
   Text,
   WidgetShell,
@@ -18,7 +17,8 @@ import {
   SegmentedControl,
   Price,
   Change,
-  Badge
+  Badge,
+  Button
 } from '../../ds';
 import { useSelectionStore, useLayoutStore } from '../../store/useStore';
 import { buildSymbolFromFeed, getDisplayTicker } from '../../utils/liveSymbols';
@@ -225,16 +225,16 @@ const UpstoxPortfolio: React.FC = () => {
                         subMessage={`Your ${activeTab} will appear here after trade synchronization.`}
                     />
                     <div style={{ marginTop: '24px' }}>
-                         <button onClick={refreshData} style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'transparent', border: BORDER.standard, padding: '8px 16px', color: COLOR.text.muted, cursor: 'pointer', borderRadius: '2px' }} className="hover:text-text-primary">
-                             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-                             <Text size="xs" weight="bold">Sync Portfolio</Text>
-                         </button>
+                         <Button variant="secondary" onClick={refreshData}>
+                             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} style={{ marginRight: 8 }} />
+                             Sync Portfolio
+                         </Button>
                     </div>
                 </div>
             ) : (
                 <>
                     {/* Summary Banner */}
-                    <div style={{ padding: SPACE[2], display: 'grid', gridTemplateColumns: '1fr 1fr', gap: SPACE[2], background: COLOR.bg.base, borderBottom: BORDER.standard }}>
+                    <div style={{ padding: SPACE[2], display: 'grid', gridTemplateColumns: '1fr 1fr', gap: SPACE[2], background: COLOR.bg.surface, borderBottom: BORDER.standard }}>
                         <div style={{ background: COLOR.bg.surface, padding: '10px 14px', border: BORDER.standard, display: 'flex', alignItems: 'center', gap: '12px' }}>
                             <Wallet size={16} color={COLOR.semantic.info} />
                             <div>
@@ -272,9 +272,9 @@ const UpstoxPortfolio: React.FC = () => {
                             />
                         </WidgetShell.Toolbar.Left>
                         <WidgetShell.Toolbar.Right>
-                            <button onClick={refreshData} style={{ background: 'none', border: 'none', color: COLOR.text.muted, cursor: 'pointer' }} className={loading ? 'animate-spin' : 'hover:text-text-primary'}>
-                                <RefreshCw size={14} />
-                            </button>
+                            <Button variant="ghost" size="sm" onClick={refreshData} title="Refresh">
+                                <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+                            </Button>
                         </WidgetShell.Toolbar.Right>
                     </WidgetShell.Toolbar>
 
@@ -292,24 +292,10 @@ const UpstoxPortfolio: React.FC = () => {
 
                     {activeTab === 'positions' && sortedData.length > 0 && (
                         <div style={{ padding: SPACE[2], borderTop: BORDER.strong, background: COLOR.bg.surface }}>
-                            <button style={{ 
-                                width: '100%',
-                                height: '32px',
-                                background: COLOR.semantic.down,
-                                border: 'none',
-                                color: COLOR.text.inverse,
-                                fontSize: TYPE.size.xs,
-                                fontWeight: TYPE.weight.black,
-                                letterSpacing: '0.05em',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: '8px'
-                            }} className="hover:opacity-90">
-                                <XCircle size={14} />
+                            <Button variant="danger" style={{ width: '100%' }}>
+                                <XCircle size={14} style={{ marginRight: 8 }} />
                                 Terminate All Positions
-                            </button>
+                            </Button>
                         </div>
                     )}
                 </>

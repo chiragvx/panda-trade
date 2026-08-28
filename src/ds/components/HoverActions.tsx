@@ -1,7 +1,8 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Info, BarChart3, Trash2 } from 'lucide-react';
-import { COLOR, LAYOUT, ROW_HEIGHT, SIZE, SPACE, Z } from '../tokens';
+import { Button, Frame, Separator } from 'react95';
+import { COLOR, SPACE, Z } from '../tokens';
 
 interface HoverActionsProps {
   isVisible: boolean;
@@ -16,45 +17,18 @@ interface HoverActionsProps {
   style?: React.CSSProperties;
 }
 
-export const HoverActions: React.FC<HoverActionsProps> = ({ 
-  isVisible, 
-  onBuy, 
-  onSell, 
-  onInfo, 
-  onChart, 
+export const HoverActions: React.FC<HoverActionsProps> = ({
+  isVisible,
+  onBuy,
+  onSell,
+  onInfo,
+  onChart,
   onDelete,
   extraActions,
   position = 'absolute',
   className,
-  style
+  style,
 }) => {
-  const ICON_BOX = ROW_HEIGHT.compact;
-  const EXEC_BOX = '2rem';
-
-  const itemStyle = (color: string, isExecution: boolean = false): React.CSSProperties => ({
-    width: isExecution ? EXEC_BOX : ICON_BOX,
-    minWidth: isExecution ? EXEC_BOX : ICON_BOX,
-    height: isExecution ? ICON_BOX : '100%',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    cursor: 'pointer',
-    transition: 'all 0.1s ease',
-    boxSizing: 'border-box',
-    border: isExecution ? `1px solid ${color}` : 'none',
-    borderRadius: '0', 
-    color: color,
-    fontSize: SIZE.icon.xs,
-    fontWeight: 600,
-    lineHeight: 1,
-    letterSpacing: '0',
-    background: 'transparent',
-    padding: 0,
-    outline: 'none',
-    verticalAlign: 'top',
-    appearance: 'none',
-  });
-
   return (
     <AnimatePresence>
       {isVisible && (
@@ -69,87 +43,89 @@ export const HoverActions: React.FC<HoverActionsProps> = ({
             right: 0,
             top: 0,
             bottom: 0,
-            display: 'flex',
-            alignItems: 'center',
-            background: COLOR.bg.surface,
-            borderLeft: `1px solid ${COLOR.bg.border}`,
-            padding: `0 ${SPACE[1]}`,
-            gap: SPACE[1],
             zIndex: Z.overlay,
-            ...style
+            ...style,
           }}
         >
-          {onInfo && (
-            <button 
-                onClick={(e) => { e.stopPropagation(); onInfo(); }} 
-                style={itemStyle(COLOR.text.muted)}
+          {/* Frame variant="status" gives the flat Win95 strip bevel + face color
+              from the theme instead of hand-rolling a background/border (hard
+              rule: prefer Frame over hand-rolled CSS for bevels react95 covers). */}
+          <Frame
+            variant="status"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              height: '100%',
+              padding: `0 ${SPACE[1]}`,
+              gap: SPACE[1],
+            }}
+          >
+            {onInfo && (
+              <Button
+                square
+                size="sm"
+                onClick={(e) => { e.stopPropagation(); onInfo(); }}
                 title="View Fundamentals"
-            >
+                style={{ color: COLOR.text.muted }}
+              >
                 <Info size={14} strokeWidth={1.75} />
-            </button>
-          )}
-          
-          {onChart && (
-            <button 
-                onClick={(e) => { e.stopPropagation(); onChart(); }} 
-                style={itemStyle(COLOR.text.muted)}
+              </Button>
+            )}
+
+            {onChart && (
+              <Button
+                square
+                size="sm"
+                onClick={(e) => { e.stopPropagation(); onChart(); }}
                 title="Open Chart"
-            >
+                style={{ color: COLOR.text.muted }}
+              >
                 <BarChart3 size={14} strokeWidth={1.75} />
-            </button>
-          )}
+              </Button>
+            )}
 
-          {extraActions && (
-             <div style={{ display: 'flex', alignItems: 'center', height: '100%', gap: SPACE[1] }}>
+            {extraActions && (
+              <div style={{ display: 'flex', alignItems: 'center', height: '100%', gap: SPACE[1] }}>
                 {extraActions}
-             </div>
-          )}
+              </div>
+            )}
 
-          <div style={{ width: '1px', height: '0.875rem', background: COLOR.bg.border, margin: `0 ${SPACE[1]}` }} />
+            <Separator orientation="vertical" size="1.25rem" />
 
-          {onBuy && (
-            <button 
+            {onBuy && (
+              <Button
+                square
+                size="sm"
                 onClick={(e) => { e.stopPropagation(); onBuy(); }}
-                style={itemStyle(COLOR.semantic.up, true)}
-                onMouseEnter={(e) => {
-                    e.currentTarget.style.background = COLOR.semantic.up;
-                    e.currentTarget.style.color = '#000';
-                }}
-                onMouseLeave={(e) => {
-                    e.currentTarget.style.background = 'transparent';
-                    e.currentTarget.style.color = COLOR.semantic.up;
-                }}
-            >
+                style={{ color: COLOR.semantic.up, fontWeight: 700 }}
+              >
                 B
-            </button>
-          )}
+              </Button>
+            )}
 
-          {onSell && (
-            <button 
+            {onSell && (
+              <Button
+                square
+                size="sm"
                 onClick={(e) => { e.stopPropagation(); onSell(); }}
-                style={itemStyle(COLOR.semantic.down, true)}
-                onMouseEnter={(e) => {
-                    e.currentTarget.style.background = COLOR.semantic.down;
-                    e.currentTarget.style.color = '#fff';
-                }}
-                onMouseLeave={(e) => {
-                    e.currentTarget.style.background = 'transparent';
-                    e.currentTarget.style.color = COLOR.semantic.down;
-                }}
-            >
+                style={{ color: COLOR.semantic.down, fontWeight: 700 }}
+              >
                 S
-            </button>
-          )}
+              </Button>
+            )}
 
-          {onDelete && (
-             <button 
-                onClick={(e) => { e.stopPropagation(); onDelete(); }} 
-                style={itemStyle(COLOR.semantic.down)}
+            {onDelete && (
+              <Button
+                square
+                size="sm"
+                onClick={(e) => { e.stopPropagation(); onDelete(); }}
                 title="Remove"
-             >
+                style={{ color: COLOR.semantic.down }}
+              >
                 <Trash2 size={14} strokeWidth={1.75} />
-             </button>
-          )}
+              </Button>
+            )}
+          </Frame>
         </motion.div>
       )}
     </AnimatePresence>

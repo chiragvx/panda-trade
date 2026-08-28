@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, RefreshCw, Trophy, Zap } from 'lucide-react';
+import { Button as R95Button, Frame } from 'react95';
 import { Button, COLOR, SPACE, Text, TYPE } from '../../ds';
 import { useWatchlistStore } from '../../store/useStore';
 import { useUpstoxStore } from '../../store/useUpstoxStore';
@@ -216,15 +217,22 @@ export const SnakeGame: React.FC = () => {
         <InfoMetric label="Food" value={food.symbol} />
       </div>
 
+      {/*
+        The play surface itself is a raw canvas-like div, redrawn every game tick
+        (snake segments + food are repositioned on each interval) — left untouched
+        for animation performance, per the migration's canvas/game-loop chrome-only
+        rule. Wrapping it in a react95 Frame gives it a real sunken "viewport" bezel
+        so the dark playfield reads as intentional inside the light Win95 chrome,
+        without any react95 primitive being redrawn on every tick.
+      */}
+      <Frame variant="field" shadow style={{ padding: SPACE[1] }}>
       <div
         style={{
           position: 'relative',
           width: `${boardPixelSize}px`,
           height: `${boardPixelSize}px`,
-          border: `1px solid ${COLOR.bg.border}`,
           background:
             'linear-gradient(180deg, rgba(255,122,26,0.04) 0%, rgba(255,122,26,0) 24%), #050505',
-          boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.02)',
         }}
       >
         {Array.from({ length: GRID_SIZE - 1 }).map((_, idx) => (
@@ -275,7 +283,7 @@ export const SnakeGame: React.FC = () => {
             width: `${boardCellSize - 2}px`,
             height: `${boardCellSize - 2}px`,
             background: COLOR.semantic.up,
-            color: COLOR.text.inverse,
+            color: COLOR.text.onUp,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -309,6 +317,7 @@ export const SnakeGame: React.FC = () => {
           />
         )}
       </div>
+      </Frame>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 2.5rem)', gap: SPACE[2] }}>
         <span />
@@ -327,11 +336,10 @@ export const SnakeGame: React.FC = () => {
 };
 
 const InfoMetric: React.FC<{ label: string; value: string; icon?: React.ReactNode }> = ({ label, value, icon }) => (
-  <div
+  <Frame
+    variant="field"
     style={{
       minHeight: '3rem',
-      border: `1px solid ${COLOR.bg.border}`,
-      background: COLOR.bg.surface,
       display: 'flex',
       flexDirection: 'column',
       justifyContent: 'center',
@@ -344,28 +352,13 @@ const InfoMetric: React.FC<{ label: string; value: string; icon?: React.ReactNod
       <Text size="xs" color="muted" weight="bold">{label}</Text>
     </div>
     <Text size="sm" color="primary" weight="bold">{value}</Text>
-  </div>
+  </Frame>
 );
 
 const ControlButton: React.FC<{ label: string; icon: React.ReactNode; onClick: () => void }> = ({ label, icon, onClick }) => (
-  <button
-    type="button"
-    aria-label={label}
-    onClick={onClick}
-    style={{
-      width: '2.5rem',
-      height: '2.5rem',
-      border: `1px solid ${COLOR.bg.border}`,
-      background: COLOR.bg.surface,
-      color: COLOR.text.secondary,
-      display: 'inline-flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      cursor: 'pointer',
-    }}
-  >
+  <R95Button square size="md" aria-label={label} onClick={onClick}>
     {icon}
-  </button>
+  </R95Button>
 );
 
 const OverlayMessage: React.FC<{ title: string; subtitle: string; action?: React.ReactNode }> = ({ title, subtitle, action }) => (

@@ -1,5 +1,6 @@
 import React from 'react';
-import { BORDER, COLOR, SPACE, TYPE } from '../tokens';
+import { Frame } from 'react95';
+import { COLOR, SPACE, TYPE } from '../tokens';
 import { humanizeLabel } from '../textFormat';
 
 interface KeyBadgeProps {
@@ -7,18 +8,18 @@ interface KeyBadgeProps {
   style?: React.CSSProperties;
 }
 
+// Frame variant="button" gives the raised Win95 bevel (light top-left / dark
+// bottom-right) straight from the theme — reads naturally as a small key-cap
+// without hand-rolling a box-shadow (hard rule: prefer Frame over hand-rolled CSS).
 export const KeyBadge: React.FC<KeyBadgeProps> = ({ keys, style }) => (
-  <span
+  <Frame
+    variant="button"
     style={{
       display: 'inline-flex',
       alignItems: 'center',
       justifyContent: 'center',
-      minHeight: '1.25rem',
       padding: `${SPACE[0.5]} ${SPACE[2]}`,
-      border: BORDER.standard,
-      background: COLOR.bg.elevated,
       color: COLOR.text.muted,
-      fontFamily: TYPE.family.mono,
       fontSize: TYPE.size.xs,
       fontWeight: TYPE.weight.bold,
       letterSpacing: TYPE.letterSpacing.caps,
@@ -27,5 +28,5 @@ export const KeyBadge: React.FC<KeyBadgeProps> = ({ keys, style }) => (
     }}
   >
     {humanizeLabel(keys)}
-  </span>
+  </Frame>
 );

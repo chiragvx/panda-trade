@@ -1,11 +1,14 @@
 import React, { useMemo, useState } from 'react';
+import { TextInput } from 'react95';
 import { useIndices } from '../../hooks/useIndices';
 import { useSelectionStore, useLayoutStore } from '../../store/useStore';
 import { DataTable } from '../../ds/components/DataTable';
 import { Change } from '../../ds/components/Change';
 import { Price } from '../../ds/components/Price';
-import { COLOR, TYPE, BORDER } from '../../ds/tokens';
-import { Info, BarChart3, Link2 } from 'lucide-react';
+import { Text } from '../../ds/components/Text';
+import { HoverActions } from '../../ds/components/HoverActions';
+import { COLOR, TYPE } from '../../ds/tokens';
+import { Link2 } from 'lucide-react';
 import { Tooltip } from '../../ds/components/Tooltip';
 
 import { WidgetShell } from '../../ds/components/WidgetShell';
@@ -71,58 +74,38 @@ export const IndicesWidget: React.FC = () => {
         label: '',
         width: 100,
         align: 'right' as const,
-        render: (_: any, item: any, index: number) => {
-            const isHovered = hoveredRow === index;
-            return (
-                <div style={{ 
-                    display: 'flex', 
-                    gap: '8px', 
-                    justifyContent: 'flex-end', 
-                    opacity: isHovered ? 1 : 0,
-                    transition: 'opacity 0.1s ease-in-out',
-                    pointerEvents: isHovered ? 'auto' : 'none'
-                }}>
-                    <Tooltip content="Fundamentals" position="top">
-                        <button 
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedSymbol({ ...item, ticker: item.ticker, name: item.ticker });
-                                if ((window as any).replaceTab) (window as any).replaceTab('fundamentals');
-                            }}
-                            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: COLOR.text.muted }}
-                        >
-                            <Info size={14} className="hover:text-blue-400" />
-                        </button>
-                    </Tooltip>
-
-                    <Tooltip content="Chart" position="top">
-                        <button 
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedSymbol({ ...item, ticker: item.ticker, name: item.ticker });
-                                if ((window as any).targetWidget) (window as any).targetWidget('chart');
-                            }}
-                            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: COLOR.text.muted }}
-                        >
-                            <BarChart3 size={14} className="hover:text-indigo-400" />
-                        </button>
-                    </Tooltip>
-
-                    <Tooltip content="Option Chain" position="top">
-                        <button 
+        render: (_: any, item: any, index: number) => (
+            <HoverActions
+                isVisible={hoveredRow === index}
+                position="sticky"
+                onInfo={() => {
+                    setSelectedSymbol({ ...item, ticker: item.ticker, name: item.ticker });
+                    if ((window as any).replaceTab) (window as any).replaceTab('fundamentals');
+                }}
+                onChart={() => {
+                    setSelectedSymbol({ ...item, ticker: item.ticker, name: item.ticker });
+                    if ((window as any).targetWidget) (window as any).targetWidget('chart');
+                }}
+                extraActions={
+                    <Tooltip content="Option Chain" position="left">
+                        <button
                             onClick={(e) => {
                                 e.stopPropagation();
                                 setSelectedSymbol({ ...item, ticker: item.ticker, name: item.ticker });
                                 if ((window as any).replaceTab) (window as any).replaceTab('option-chain');
                             }}
-                            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: COLOR.text.muted }}
+                            style={{
+                                width: '32px', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                border: 'none', background: 'transparent', color: COLOR.text.muted, cursor: 'pointer',
+                                padding: 0, margin: 0, outline: 'none'
+                            }}
                         >
-                            <Link2 size={14} className="hover:text-purple-400" />
+                            <Link2 size={14} />
                         </button>
                     </Tooltip>
-                </div>
-            );
-        }
+                }
+            />
+        )
     }
   ], [hoveredRow, setSelectedSymbol]);
 
@@ -132,29 +115,16 @@ export const IndicesWidget: React.FC = () => {
         <div style={{ display: 'flex', alignItems: 'center', width: '100%', gap: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Activity size={14} color={COLOR.semantic.info} />
-            <span style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black, color: COLOR.text.primary, letterSpacing: TYPE.letterSpacing.caps }}>MARKET_INDICES</span>
+            <Text size="xs" weight="black" style={{ letterSpacing: TYPE.letterSpacing.caps }}>MARKET_INDICES</Text>
           </div>
 
-          <div style={{ display: 'flex', flex: 1, position: 'relative' }}>
-            <div style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', zIndex: 5 }}>
-              <Search size={12} color={COLOR.text.muted} />
-            </div>
-            <input 
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1 }}>
+            <Search size={12} color={COLOR.text.muted} style={{ flexShrink: 0 }} />
+            <TextInput
+              fullWidth
               placeholder="SEARCH_INDICES..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              style={{ 
-                height: '28px',
-                background: 'transparent',
-                border: BORDER.standard,
-                color: COLOR.text.primary,
-                fontSize: '10px',
-                fontWeight: TYPE.weight.bold,
-                fontFamily: TYPE.family.mono,
-                width: '100%',
-                padding: '0 10px 0 28px',
-                outline: 'none'
-              }}
             />
           </div>
         </div>

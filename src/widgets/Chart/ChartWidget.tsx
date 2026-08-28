@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, useRef } from 'react';
+import { TextInput, MenuList, MenuListItem, Button as R95Button, Frame } from 'react95';
 import { useSelectionStore, useLayoutStore } from '../../store/useStore';
 import { COLOR, BORDER, TYPE, LAYOUT, SPACE } from '../../ds/tokens';
 import { Change } from '../../ds/components/Change';
@@ -6,11 +7,13 @@ import { Button } from '../../ds/components/Button';
 import { Text } from '../../ds/components/Text';
 import { Divider } from '../../ds/components/Divider';
 import { Toolbar } from '../../ds/components/Toolbar';
+import { Select } from '../../ds/components/Select';
+import { SegmentedControl } from '../../ds/components/SegmentedControl';
 import { useUpstoxStore } from '../../store/useUpstoxStore';
 import { getDisplayTicker } from '../../utils/liveSymbols';
 import { upstoxSearch, UpstoxSearchResult } from '../../services/upstoxSearch';
-import { BarChart2, LineChart, X, ChevronDown, Trash2, Eye, EyeOff, Search, Plus } from 'lucide-react';
-import { TradingViewChart } from './TradingViewChart';
+import { BarChart2, LineChart, X, Trash2, Eye, EyeOff, Search, Plus } from 'lucide-react';
+import { KLineChart } from './KLineChart';
 import { upstoxApi } from '../../services/upstoxApi';
 import { format, subDays, startOfYear, differenceInDays } from 'date-fns';
 
@@ -75,21 +78,6 @@ const INDICATOR_LIST = [
   { label: 'ATR 14', type: 'ATR', period: 14 },
 ];
 
-const rangeBtn = (active: boolean): React.CSSProperties => ({
-  height: '100%',
-  padding: `0 ${LAYOUT.cellPadH}`,
-  background: active ? COLOR.interactive.selected : 'transparent',
-  color: active ? COLOR.semantic.info : COLOR.text.muted,
-  border: 'none',
-  cursor: 'pointer',
-  fontSize: TYPE.size.xs,
-  fontWeight: active ? TYPE.weight.black : TYPE.weight.bold,
-  fontFamily: TYPE.family.mono,
-  letterSpacing: TYPE.letterSpacing.wide,
-  whiteSpace: 'nowrap' as const,
-  flexShrink: 0,
-});
-
 // ── Inline symbol search input (shared for primary & compare) ─────────────────
 interface SymbolSearchInputProps {
   placeholder: string;
@@ -120,51 +108,39 @@ const SymbolSearchInput: React.FC<SymbolSearchInputProps> = ({
   }, [query, accessToken]);
 
   return (
-    <div style={{ position: 'relative', ...style }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[1], padding: `0 ${LAYOUT.cellPadH}`, height: '100%', minWidth: '160px' }}>
-        <Search size={11} style={{ color: COLOR.semantic.info, flexShrink: 0 }} />
-        <input
-          ref={ref}
-          value={query}
-          onChange={e => setQuery(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Escape') { onClose(); } }}
-          placeholder={placeholder}
-          style={{
-            background: 'transparent', border: 'none', outline: 'none',
-            color: COLOR.text.primary, fontSize: TYPE.size.xs,
-            fontWeight: TYPE.weight.black, fontFamily: TYPE.family.mono,
-            letterSpacing: TYPE.letterSpacing.wide, width: '140px',
-          }}
-        />
-        {query && (
-          <button onClick={() => setQuery('')} style={{ border: 'none', background: 'transparent', color: COLOR.text.muted, cursor: 'pointer', padding: 0, lineHeight: 1 }}>
-            <X size={10} />
-          </button>
-        )}
-      </div>
+    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: SPACE[1], minWidth: '180px', ...style }}>
+      <Search size={11} style={{ color: COLOR.semantic.info, flexShrink: 0 }} />
+      <TextInput
+        ref={ref}
+        value={query}
+        onChange={e => setQuery(e.target.value)}
+        onKeyDown={e => { if (e.key === 'Escape') { onClose(); } }}
+        placeholder={placeholder}
+        style={{ fontFamily: TYPE.family.mono, fontSize: TYPE.size.xs, width: '150px', flexShrink: 0 }}
+      />
+      {query && (
+        <button onClick={() => setQuery('')} aria-label="Clear search" style={{ border: 'none', background: 'transparent', color: COLOR.text.muted, cursor: 'pointer', padding: 0, lineHeight: 1, flexShrink: 0 }}>
+          <X size={10} />
+        </button>
+      )}
       {results.length > 0 && (
-        <div style={{
-          position: 'absolute', top: '100%', left: 0, minWidth: '260px',
-          background: COLOR.bg.overlay, border: BORDER.standard, zIndex: 300,
-          maxHeight: '280px', overflowY: 'auto', boxShadow: '0 16px 48px rgba(0,0,0,0.9)',
-        }}>
+        <MenuList fullWidth shadow style={{ position: 'absolute', top: '100%', left: 0, minWidth: '260px', maxHeight: '280px', overflowY: 'auto', zIndex: 300 }}>
           {results.map(res => (
-            <div
+            <MenuListItem
               key={res.instrumentKey}
               onMouseDown={e => { e.preventDefault(); onSelect(res); onClose(); }}
-              style={{ padding: '6px 10px', borderBottom: `1px solid ${COLOR.bg.elevated}`, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-              className="hover:bg-interactive-hover"
+              style={{ justifyContent: 'space-between', height: 'auto', lineHeight: 'normal', padding: '6px 10px' }}
             >
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
-                <span style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black, color: COLOR.text.primary, fontFamily: TYPE.family.mono }}>{res.ticker}</span>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1px', alignItems: 'flex-start' }}>
+                <span style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black, fontFamily: TYPE.family.mono, color: 'inherit' }}>{res.ticker}</span>
                 {res.name && res.name !== res.ticker && (
-                  <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontFamily: TYPE.family.mono }}>{res.name}</span>
+                  <span style={{ fontSize: TYPE.size.xs, color: 'inherit', opacity: 0.7, fontFamily: TYPE.family.mono }}>{res.name}</span>
                 )}
               </div>
-              <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontFamily: TYPE.family.mono, letterSpacing: TYPE.letterSpacing.wide }}>{res.exchange}</span>
-            </div>
+              <span style={{ fontSize: TYPE.size.xs, color: 'inherit', opacity: 0.7, fontFamily: TYPE.family.mono, letterSpacing: TYPE.letterSpacing.wide }}>{res.exchange}</span>
+            </MenuListItem>
           ))}
-        </div>
+        </MenuList>
       )}
     </div>
   );
@@ -206,25 +182,30 @@ const SeriesLegend: React.FC<SeriesLegendProps> = ({
 
   const ROW: React.CSSProperties = {
     display: 'flex', alignItems: 'center', gap: SPACE[2],
-    padding: '3px 8px', background: 'rgba(0,0,0,0.72)',
-    backdropFilter: 'blur(6px)', fontSize: TYPE.size.xs,
+    padding: '2px 2px', fontSize: TYPE.size.xs,
     fontFamily: TYPE.family.mono, fontWeight: TYPE.weight.bold,
     letterSpacing: TYPE.letterSpacing.wide, whiteSpace: 'nowrap',
-    minHeight: '22px',
   };
 
-  const ACTION_BTN: React.CSSProperties = {
-    border: 'none', background: 'transparent', color: COLOR.text.muted,
-    cursor: 'pointer', padding: '1px 3px', lineHeight: 1, display: 'inline-flex', alignItems: 'center',
-  };
+  // Small square react95 buttons for the inline row actions (change/hide/remove) —
+  // real Win95 chrome (bevel appears on hover/press), just sized for a dense legend.
+  const iconBtnStyle: React.CSSProperties = { padding: '1px', minWidth: 0, lineHeight: 1 };
 
   return (
-    <div style={{ position: 'absolute', top: '10px', left: '10px', zIndex: 20, display: 'flex', flexDirection: 'column', gap: '2px', pointerEvents: 'auto' }}>
+    <Frame
+      variant="window"
+      shadow
+      style={{
+        position: 'absolute', top: '10px', left: '10px', zIndex: 20,
+        display: 'flex', flexDirection: 'column', gap: '2px',
+        padding: '4px 6px', minWidth: '190px', pointerEvents: 'auto',
+      }}
+    >
       {/* Primary symbol row */}
       <div
         onMouseEnter={() => setHoveredId('__primary')}
         onMouseLeave={() => setHoveredId(null)}
-        style={{ ...ROW, cursor: 'text', minWidth: '160px' }}
+        style={{ ...ROW, cursor: 'text' }}
       >
         {primarySearchOpen ? (
           <>
@@ -235,7 +216,6 @@ const SeriesLegend: React.FC<SeriesLegendProps> = ({
                 onSelect={res => { onChangePrimary(res); setPrimarySearchOpen(false); }}
                 onClose={() => setPrimarySearchOpen(false)}
                 accessToken={accessToken}
-                style={{ height: '22px' }}
               />
             </div>
           </>
@@ -253,9 +233,9 @@ const SeriesLegend: React.FC<SeriesLegendProps> = ({
               <span style={{ color: COLOR.text.muted }}>· {primary.exchange.replace('NSE_INDEX|', '').replace('NSE_EQ|', '').split('|')[0]}</span>
             )}
             {hoveredId === '__primary' ? (
-              <button onClick={() => setPrimarySearchOpen(true)} style={{ ...ACTION_BTN, color: COLOR.text.secondary }} title="Change symbol">
+              <R95Button variant="thin" size="sm" square onClick={() => setPrimarySearchOpen(true)} title="Change symbol" aria-label="Change symbol" style={{ ...iconBtnStyle, color: COLOR.text.secondary }}>
                 <Search size={11} />
-              </button>
+              </R95Button>
             ) : (
               <>
                 {!isComparing && currentPrice > 0 && (
@@ -298,12 +278,12 @@ const SeriesLegend: React.FC<SeriesLegendProps> = ({
             )}
             {isHovered ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: '2px', marginLeft: SPACE[1] }}>
-                <button onClick={() => onToggleHidden(s.instrument_key)} style={ACTION_BTN} title={s.hidden ? 'Show' : 'Hide'}>
+                <R95Button variant="thin" size="sm" square onClick={() => onToggleHidden(s.instrument_key)} title={s.hidden ? 'Show' : 'Hide'} aria-label={s.hidden ? 'Show' : 'Hide'} style={iconBtnStyle}>
                   {s.hidden ? <EyeOff size={11} /> : <Eye size={11} />}
-                </button>
-                <button onClick={() => onRemoveCompare(s.instrument_key)} style={{ ...ACTION_BTN, color: COLOR.semantic.down }} title="Remove">
+                </R95Button>
+                <R95Button variant="thin" size="sm" square onClick={() => onRemoveCompare(s.instrument_key)} title="Remove" aria-label={`Remove ${compareLabel}`} style={{ ...iconBtnStyle, color: COLOR.semantic.down }}>
                   <Trash2 size={11} />
-                </button>
+                </R95Button>
               </div>
             ) : (
               pct !== null && (
@@ -316,6 +296,8 @@ const SeriesLegend: React.FC<SeriesLegendProps> = ({
         );
       })}
 
+      <Divider style={{ margin: '1px 0' }} />
+
       {/* Add comparison */}
       {addSearchOpen ? (
         <>
@@ -326,25 +308,17 @@ const SeriesLegend: React.FC<SeriesLegendProps> = ({
               onSelect={res => { onAddCompare(res); setAddSearchOpen(false); }}
               onClose={() => setAddSearchOpen(false)}
               accessToken={accessToken}
-              style={{ height: '22px' }}
             />
           </div>
         </>
       ) : (
-        <button
-          onClick={() => setAddSearchOpen(true)}
-          style={{
-            ...ROW, cursor: 'pointer', color: COLOR.text.muted,
-            background: 'rgba(0,0,0,0.55)', border: 'none',
-            gap: SPACE[1], paddingLeft: '8px',
-          }}
-        >
-          <Plus size={9} />
-          <span>Add</span>
-        </button>
+        <R95Button variant="flat" size="sm" onClick={() => setAddSearchOpen(true)} style={{ display: 'flex', alignItems: 'center', gap: SPACE[1], color: COLOR.text.secondary, justifyContent: 'flex-start' }}>
+          <Plus size={11} />
+          <span>Add symbol</span>
+        </R95Button>
       )}
 
-    </div>
+    </Frame>
   );
 };
 
@@ -565,123 +539,116 @@ export const ChartWidget: React.FC = () => {
   // ─── render ───────────────────────────────────────────────────────────────────
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: COLOR.bg.base, overflow: 'hidden' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: COLOR.bg.canvas, overflow: 'hidden' }}>
 
       {/* ── Toolbar ─────────────────────────────────────────────────────────── */}
       <Toolbar stretch>
 
         {/* Symbol search — adds to compare list */}
-        <div style={{ position: 'relative', height: '100%', borderRight: BORDER.standard, flexShrink: 0 }}>
+        <div style={{ position: 'relative', height: '100%', display: 'flex', alignItems: 'center', borderRight: BORDER.standard, flexShrink: 0 }}>
           {primarySearchActive ? (
             <>
               <div onClick={() => setPrimarySearchActive(false)} style={{ position: 'fixed', inset: 0, zIndex: 98 }} />
-              <div style={{ position: 'relative', zIndex: 99, height: '100%' }}>
+              <div style={{ position: 'relative', zIndex: 99, padding: `0 ${LAYOUT.cellPadH}` }}>
                 <SymbolSearchInput
                   placeholder="Add symbol..."
                   onSelect={res => { addCompare(res); setPrimarySearchActive(false); }}
                   onClose={() => setPrimarySearchActive(false)}
                   accessToken={accessToken}
-                  style={{ height: '100%' }}
                 />
               </div>
             </>
           ) : (
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => setPrimarySearchActive(true)}
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: SPACE[2],
-                padding: `0 ${LAYOUT.cellPadH}`, height: '100%', cursor: 'text',
-                background: 'transparent', border: 'none',
-                fontFamily: TYPE.family.mono,
-              }}
               title="Add symbol to compare"
-              className="hover:bg-interactive-hover"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: SPACE[2] }}
             >
               <Search size={11} style={{ color: COLOR.text.muted, flexShrink: 0 }} />
-              <span style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black, color: COLOR.text.primary, letterSpacing: TYPE.letterSpacing.wide, whiteSpace: 'nowrap' }}>
+              <span style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black, color: COLOR.text.primary, fontFamily: TYPE.family.mono, letterSpacing: TYPE.letterSpacing.wide, whiteSpace: 'nowrap' }}>
                 {displayTicker}
               </span>
               {currentPrice > 0 && <>
-                <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.secondary, fontWeight: TYPE.weight.bold }}>
+                <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.secondary, fontWeight: TYPE.weight.bold, fontFamily: TYPE.family.mono }}>
                   ₹{currentPrice.toFixed(2)}
                 </span>
                 <Change value={liveChangePct} format="percent" size="sm" />
               </>}
-            </button>
+            </Button>
           )}
         </div>
 
         {/* Range buttons */}
-        <div style={{ display: 'flex', alignItems: 'stretch', height: '100%' }}>
-          {RANGE_PRESETS.map(preset => (
-            <button key={preset.range} onClick={() => handlePresetChange(preset)} style={rangeBtn(activePreset.range === preset.range)} className="hover:bg-interactive-hover">
-              {preset.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          options={RANGE_PRESETS.map(p => ({ label: p.label, value: p.range }))}
+          value={activePreset.range}
+          onChange={val => {
+            const preset = RANGE_PRESETS.find(p => p.range === val);
+            if (preset) handlePresetChange(preset);
+          }}
+          size="xs"
+          style={{ padding: `0 ${LAYOUT.cellPadH}` }}
+        />
 
         <Divider orientation="vertical" />
 
         {/* Interval dropdown */}
-        <div style={{ position: 'relative', height: '100%', display: 'flex', alignItems: 'stretch' }}>
-          <select
-            value={interval}
-            onChange={e => setInterval(e.target.value)}
-            style={{
-              height: '100%', padding: `0 ${LAYOUT.cellPadH}`, paddingRight: '1.25rem',
-              background: 'transparent', border: 'none', color: COLOR.semantic.info,
-              fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black, fontFamily: TYPE.family.mono,
-              cursor: 'pointer', outline: 'none', letterSpacing: TYPE.letterSpacing.wide,
-              appearance: 'none', WebkitAppearance: 'none',
-            }}
-          >
+        <div style={{ width: '5.5rem', flexShrink: 0 }}>
+          <Select value={interval} onChange={e => setInterval(e.target.value)} selectSize="sm">
             {INTERVAL_OPTIONS.map(o => (
-              <option key={o.value} value={o.value} style={{ background: COLOR.bg.elevated, color: COLOR.text.primary }}>{o.label}</option>
+              <option key={o.value} value={o.value}>{o.label}</option>
             ))}
-          </select>
-          <ChevronDown size={10} style={{ position: 'absolute', right: '4px', top: '50%', transform: 'translateY(-50%)', color: COLOR.semantic.info, pointerEvents: 'none' }} />
+          </Select>
         </div>
 
         <Divider orientation="vertical" />
 
         {/* Chart type */}
-        <button onClick={() => setChartType('candle')} style={rangeBtn(chartType === 'candle')} className="hover:bg-interactive-hover" title="Candlestick"><BarChart2 size={12} /></button>
-        <button onClick={() => setChartType('line')} style={rangeBtn(chartType === 'line')} className="hover:bg-interactive-hover" title="Line"><LineChart size={12} /></button>
+        <R95Button variant="thin" active={chartType === 'candle'} onClick={() => setChartType('candle')} title="Candlestick" aria-label="Candlestick chart" size="sm" square style={{ color: chartType === 'candle' ? COLOR.semantic.info : COLOR.text.muted }}>
+          <BarChart2 size={12} />
+        </R95Button>
+        <R95Button variant="thin" active={chartType === 'line'} onClick={() => setChartType('line')} title="Line" aria-label="Line chart" size="sm" square style={{ color: chartType === 'line' ? COLOR.semantic.info : COLOR.text.muted }}>
+          <LineChart size={12} />
+        </R95Button>
 
         <Divider orientation="vertical" />
 
         {/* Indicators */}
-        <div style={{ position: 'relative', height: '100%' }}>
-          <button
+        <div style={{ position: 'relative', height: '100%', display: 'flex', alignItems: 'center' }}>
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => setShowIndicatorMenu(v => !v)}
-            style={{ ...rangeBtn(activeIndicators.length > 0), display: 'inline-flex', alignItems: 'center', gap: SPACE[1], height: '100%' }}
-            className="hover:bg-interactive-hover"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: SPACE[1], color: activeIndicators.length > 0 ? COLOR.semantic.info : COLOR.text.secondary }}
           >
-            <span style={{ fontStyle: 'italic', fontFamily: 'serif', fontSize: '13px', lineHeight: 1, color: COLOR.semantic.info }}>ƒx</span>
+            <span style={{ fontStyle: 'italic', fontFamily: 'serif', fontSize: '13px', lineHeight: 1 }}>ƒx</span>
             {activeIndicators.length > 0 ? `Ind (${activeIndicators.length})` : 'Indicators'}
-          </button>
+          </Button>
           {showIndicatorMenu && (
             <>
               <div onClick={() => setShowIndicatorMenu(false)} style={{ position: 'fixed', inset: 0, zIndex: 100 }} />
-              <div style={{ position: 'absolute', top: '100%', left: 0, background: COLOR.bg.overlay, border: BORDER.standard, zIndex: 200, minWidth: '140px' }}>
+              <MenuList fullWidth shadow style={{ position: 'absolute', top: '100%', left: 0, zIndex: 200, minWidth: '150px' }}>
                 {INDICATOR_LIST.map(item => (
-                  <button key={item.label} onClick={() => addIndicator(item.type, item.period)}
-                    style={{ display: 'block', width: '100%', padding: '5px 12px', textAlign: 'left', background: 'transparent', border: 'none', color: COLOR.text.secondary, fontSize: TYPE.size.xs, fontFamily: TYPE.family.mono, fontWeight: TYPE.weight.bold, cursor: 'pointer' }}
-                    className="hover:bg-interactive-hover hover:text-text-primary"
-                  >{item.label}</button>
+                  <MenuListItem key={item.label} onClick={() => addIndicator(item.type, item.period)}>
+                    {item.label}
+                  </MenuListItem>
                 ))}
                 {activeIndicators.length > 0 && (
                   <>
-                    <div style={{ borderTop: BORDER.standard, margin: '2px 0' }} />
+                    <Divider style={{ margin: '2px 0' }} />
                     {activeIndicators.map(ind => (
-                      <div key={ind.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '3px 12px' }}>
+                      <MenuListItem key={ind.id} style={{ justifyContent: 'space-between', cursor: 'default' }}>
                         <span style={{ color: ind.color, fontSize: TYPE.size.xs, fontFamily: TYPE.family.mono, fontWeight: TYPE.weight.black }}>{ind.type} {ind.params.period}</span>
-                        <button onClick={() => removeIndicator(ind.id)} style={{ border: 'none', background: 'transparent', color: COLOR.text.muted, cursor: 'pointer', padding: '1px', lineHeight: 1 }} className="hover:text-red-400"><X size={10} /></button>
-                      </div>
+                        <R95Button variant="thin" size="sm" square onClick={() => removeIndicator(ind.id)} title="Remove" aria-label={`Remove ${ind.type} ${ind.params.period} indicator`} style={{ padding: '1px', minWidth: 0, marginLeft: SPACE[2] }}>
+                          <X size={10} />
+                        </R95Button>
+                      </MenuListItem>
                     ))}
                   </>
                 )}
-              </div>
+              </MenuList>
             </>
           )}
         </div>
@@ -697,7 +664,7 @@ export const ChartWidget: React.FC = () => {
         ) : (
           <>
             <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
-              <TradingViewChart
+              <KLineChart
                 data={chartData}
                 volumeData={volumeData}
                 comparisonData={comparisonProps}
@@ -724,10 +691,9 @@ export const ChartWidget: React.FC = () => {
 
             {/* Normalized legend strip */}
             {isComparing && legendData && legendData.length > 0 && (
-              <div style={{
+              <Frame variant="status" style={{
                 display: 'flex', alignItems: 'center', flexWrap: 'wrap',
                 gap: `0 ${SPACE[4]}`, padding: `${SPACE[1]} ${LAYOUT.cellPadH}`,
-                borderTop: BORDER.standard, background: COLOR.bg.base,
                 flexShrink: 0, minHeight: '1.75rem',
               }}>
                 {startDate && (
@@ -746,7 +712,7 @@ export const ChartWidget: React.FC = () => {
                     )}
                   </span>
                 ))}
-              </div>
+              </Frame>
             )}
           </>
         )}

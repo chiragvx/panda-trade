@@ -9,15 +9,18 @@ interface FormFieldProps {
   style?: React.CSSProperties;
 }
 
+// Classic Win95 dialog field: a plain label above its control. Labels/hints are
+// chrome text, not tabular data, so they inherit ms_sans_serif from <body>
+// rather than hardcoding a fontFamily (hard rule: only numeric/tabular data
+// keeps the mono face). Intentionally NOT wrapped in a GroupBox — GroupBox is
+// for titling a cluster of several fields, not a single one.
 export const FormField: React.FC<FormFieldProps> = ({ label, hint, children, style }) => (
-  <label style={{ display: 'flex', flexDirection: 'column', gap: SPACE[2], ...style }}>
+  <label style={{ display: 'flex', flexDirection: 'column', gap: SPACE[1], ...style }}>
     <span
       style={{
-        fontFamily: TYPE.family.mono,
         fontSize: TYPE.size.xs,
         fontWeight: TYPE.weight.bold,
-        color: COLOR.text.muted,
-        letterSpacing: TYPE.letterSpacing.caps,
+        color: COLOR.text.primary,
       }}
     >
       {maybeHumanizeNode(label)}
@@ -26,14 +29,13 @@ export const FormField: React.FC<FormFieldProps> = ({ label, hint, children, sty
     {hint ? (
       <span
         style={{
-        fontFamily: TYPE.family.mono,
-        fontSize: TYPE.size.xs,
-        color: COLOR.text.muted,
-        lineHeight: TYPE.lineHeight.standard,
-      }}
-    >
-      {maybeHumanizeNode(hint)}
-    </span>
-  ) : null}
+          fontSize: TYPE.size.xs,
+          color: COLOR.text.muted,
+          lineHeight: TYPE.lineHeight.standard,
+        }}
+      >
+        {maybeHumanizeNode(hint)}
+      </span>
+    ) : null}
   </label>
 );

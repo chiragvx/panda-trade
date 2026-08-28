@@ -1,59 +1,105 @@
 // OPENTRADER DESIGN SYSTEM TOKENS vNext
 // Single source of truth for the terminal visual language.
-// Base 16 root | flat edges | even-only font scale | border-led surfaces
+//
+// Chrome colors below (bg.*, text.*, interactive.*, semantic.*) are CSS custom-property
+// references, NOT hardcoded hex — they resolve live from whichever react95 theme is active
+// (src/react95/theme.tsx writes them to <html> on every theme change, see themeToCssVars in
+// src/react95/themes.ts). This means components using these tokens repaint instantly on a
+// theme switch with no re-render required, and it applies just as much to values baked into
+// a template literal below (e.g. BORDER.standard) since the var() reference survives string
+// interpolation.
+//
+// Financial semantics (up/down/danger/success/warning/purple) keep their brand hue fixed in
+// every theme (green always means gains, red always means losses) but their LIGHTNESS is
+// theme-adaptive — see ensureReadableColor in src/react95/themes.ts. A single static hex
+// cannot pass WCAG AA against every theme's chrome (verified: even the default Original theme
+// fails 4.5:1 for these as text-on-button-face at their originally-fixed shade), so these
+// still resolve through the same CSS-var bridge as everything else, just computed to preserve
+// hue while guaranteeing contrast rather than mapped 1:1 from a theme field.
+//
+// IMPORTANT: because these are var() strings, never read COLOR.semantic.* from code that hands
+// a color to a canvas/WebGL context (chart libraries, Three.js, etc. cannot resolve CSS custom
+// properties) — call getSemanticColors(theme) from src/react95/themes.ts directly instead, the
+// same way src/widgets/Chart/KLineChart.tsx and src/widgets/vol-surface/VolSurface3DChart.tsx do.
+//
+// Base 16 root | flat edges (Win95 has no border-radius either) | border-led surfaces
 
 export const COLOR = {
   bg: {
-    base: '#050505',
-    surface: '#0a0a0a',
-    elevated: '#111111',
-    overlay: '#161616',
-    tabbar: '#242424',  // tab strip — lighter than content so selected tab (base) recedes
-    border: '#242424',
-    subtle: '#1b1b1b',
-    statusError: '#16090a',
-    statusWarning: '#1a1306',
-    statusSuccess: '#07140e',
-    statusInfo: '#140d06',
+    base: 'var(--bg-base)',           // desktop background — outermost app/page background
+    surface: 'var(--bg-surface)',     // window/panel face (react95 `material`)
+    elevated: 'var(--bg-elevated)',   // slightly raised face (react95 `flatLight`)
+    overlay: 'var(--bg-overlay)',     // modal/dropdown face
+    tabbar: 'var(--bg-tabbar)',       // tab strip face — selected tab (canvas) sits above it
+    canvas: 'var(--canvas)',          // sunken content well (react95 `canvas`) — table/list bodies
+    border: 'var(--border)',          // react95 `borderDark`
+    subtle: 'var(--bg-subtle)',       // react95 `borderLight`
+    statusError: '#ffd6d6',
+    statusWarning: '#fff2c2',
+    statusSuccess: '#d3f3df',
+    statusInfo: '#d8e6ff',
   },
   text: {
-    primary: '#f5f5f5',
-    secondary: '#b8b8b8',
-    muted: '#6a6a6a',
-    inverse: '#050505',
+    primary: 'var(--text-primary)',     // react95 `canvasText`
+    secondary: 'var(--text-secondary)',
+    muted: 'var(--text-muted)',         // react95 `canvasTextDisabled`
+    inverse: 'var(--text-inverse)',     // react95 `canvasTextInvert` — for dark surfaces (title bars, accent fills)
+    // Text sitting ON TOP of a semantic fill (e.g. Wordle's correct/present tiles). NOT the same
+    // as `inverse` — semantic.up/down/warning aren't guaranteed dark, so neither is white text on
+    // them; these are computed per-theme via bestTextOn() to whichever of black/white contrasts.
+    onUp: 'var(--text-on-up)',
+    onDown: 'var(--text-on-down)',
+    onWarning: 'var(--text-on-warning)',
+    // Text sitting directly on bg.base (theme.desktopBackground) — that's the react95 "desktop"
+    // color, not guaranteed dark (14/59 themes fail white text on it, e.g. blackAndWhite is
+    // literally white). Used by LandingPage's footer, which paints straight onto bg.base.
+    onBase: 'var(--text-on-base)',
+    // Text/indicators painted on top of an active WindowHeader's own background — NOT the same
+    // as `inverse`; canvasTextInvert isn't guaranteed to contrast against headerBackground.
+    onHeader: 'var(--text-on-header)',
   },
   semantic: {
-    up: '#00c978',
-    down: '#ff4d6d',
-    danger: '#ff4d6d',
-    success: '#00c978',
-    warning: '#c89b2c',
-    info: '#ff7a1a',
-    purple: '#9c6bff',
-    accent: '#ff7a1a',
-    muted: '#6a6a6a',
-    primary: '#f5f5f5',
+    up: 'var(--color-up)',
+    down: 'var(--color-down)',
+    danger: 'var(--color-down)',
+    success: 'var(--color-up)',
+    warning: 'var(--color-warning)',
+    info: 'var(--color-info)',      // react95 `headerBackground` — the title-bar accent, doubles as the accent color
+    purple: 'var(--color-purple)',
+    accent: 'var(--color-info)',
+    muted: 'var(--text-muted)',
+    primary: 'var(--text-primary)',
   },
   interactive: {
-    hover: '#131313',
-    selected: '#1a1108',
-    focus: '#ff7a1a',
-    active: '#221407',
+    hover: 'var(--interactive-hover)',
+    selected: 'var(--interactive-selected)',  // classic Explorer/listview selection highlight
+    // The correct label color for text sitting ON TOP of interactive.selected — NOT
+    // text.inverse. interactive.selected isn't guaranteed to be dark (verified: 16 of 59
+    // themes have a light/mid-toned one), so white text on it isn't guaranteed either; this
+    // is computed per-theme (bestTextOn in src/react95/themes.ts) to pick whichever actually
+    // has the higher contrast against that specific background.
+    selectedText: 'var(--interactive-selected-text)',
+    focus: 'var(--interactive-focus)',        // react95 `focusSecondary` — the dotted-focus color
+    active: 'var(--interactive-active)',
   },
   chart: {
-    grid: '#1d1d1d',
-    axis: '#5a5a5a',
-    crosshair: '#ff7a1a',
-    volumeUp: 'rgba(0, 201, 120, 0.45)',
-    volumeDown: 'rgba(255, 77, 109, 0.45)',
+    grid: 'var(--bg-elevated)',
+    axis: 'var(--text-secondary)',
+    crosshair: 'var(--color-info)',
+    volumeUp: 'rgba(10, 125, 50, 0.35)',
+    volumeDown: 'rgba(196, 0, 29, 0.35)',
   },
 } as const;
 
 export const TYPE = {
   family: {
+    // Numeric/tabular data keeps a monospace face for column alignment — do not
+    // switch price/quantity/table-cell text to ms_sans_serif.
     mono: '"JetBrains Mono", monospace',
-    sans: '"JetBrains Mono", monospace',
-    heading: '"JetBrains Mono", monospace',
+    // Chrome/labels/headings: prefer composing an actual react95 component (it
+    // inherits ms_sans_serif from <body> automatically) over reading this token.
+    sans: "'ms_sans_serif', Tahoma, Arial, sans-serif",
+    heading: "'ms_sans_serif', Tahoma, Arial, sans-serif",
   },
   size: {
     xs: '0.75rem',   // 12px

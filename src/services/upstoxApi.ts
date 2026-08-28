@@ -2,6 +2,9 @@ import axios from 'axios';
 
 const BASE_URL = 'https://api.upstox.com/v2';
 const V3_URL = 'https://api.upstox.com/v3';
+// Order placement/modify/cancel live on a separate low-latency host as of the v3 migration —
+// api.upstox.com/v2/order/* is on Upstox's deprecation list (see announcements/deprecation-notice-v2).
+const HFT_V3_URL = 'https://api-hft.upstox.com/v3';
 
 type CacheEntry = {
   ts: number;
@@ -107,6 +110,23 @@ const guardedRequest = async <T>(
 const uniqueKeys = (instrumentKeys: string[]) =>
   Array.from(new Set(instrumentKeys.map((k) => k.trim()).filter(Boolean)));
 
+// v3's historical-candle endpoint replaced v2's single interval string ("1minute", "day", ...)
+// with a {unit, interval} pair — and, crucially, now natively supports 5/15/60-minute candles
+// (v2 only had 1minute + day, which is why the old code aggregated 1minute bars client-side to
+// fake 5/15/60minute — no longer needed, see getHistoricalData below).
+const V3_CANDLE_UNIT: Record<string, { unit: string; interval: number }> = {
+  '1minute': { unit: 'minutes', interval: 1 },
+  '5minute': { unit: 'minutes', interval: 5 },
+  '15minute': { unit: 'minutes', interval: 15 },
+  '60minute': { unit: 'minutes', interval: 60 },
+  day: { unit: 'days', interval: 1 },
+  '1day': { unit: 'days', interval: 1 },
+  week: { unit: 'weeks', interval: 1 },
+  '1week': { unit: 'weeks', interval: 1 },
+  month: { unit: 'months', interval: 1 },
+  '1month': { unit: 'months', interval: 1 },
+};
+
 export const upstoxApi = {
   exchangeCodeForToken: async (code: string, apiKey: string, apiSecret: string, redirectUri: string) => {
     const params = new URLSearchParams();
@@ -170,18 +190,30 @@ export const upstoxApi = {
       return response.data;
     }),
 
+  // v3: POST api-hft.upstox.com/v3/order/place. Request fields are unchanged from v2, plus an
+  // optional `slice: boolean` (auto-splits orders above freeze qty). Response shape DID change —
+  // v3 returns `data.order_ids` (array, for slice support) instead of v2's singular
+  // `data.order_id` — normalized back to `order_id` (first id) here so every existing call site
+  // that reads `res.data.order_id` keeps working; `order_ids` is also passed through for callers
+  // that want the full list.
   placeOrder: async (token: string, orderData: any) => {
-    const response = await api.post(`${BASE_URL}/order/place`, orderData, {
+    const response = await api.post(`${HFT_V3_URL}/order/place`, orderData, {
       headers: {
         ...authHeaders(token),
         'Content-Type': 'application/json',
       },
     });
-    return response.data;
+    const data = response.data;
+    if (data?.data?.order_ids) {
+      data.data = { ...data.data, order_id: data.data.order_ids[0] };
+    }
+    return data;
   },
 
+  // v3: PUT api-hft.upstox.com/v3/order/modify. Same request shape as v2 (order_id, quantity,
+  // validity, price, order_type, trigger_price, disclosed_quantity?, market_protection?).
   modifyOrder: async (token: string, orderData: any) => {
-    const response = await api.put(`${BASE_URL}/order/modify`, orderData, {
+    const response = await api.put(`${HFT_V3_URL}/order/modify`, orderData, {
       headers: {
         ...authHeaders(token),
         'Content-Type': 'application/json',
@@ -190,16 +222,23 @@ export const upstoxApi = {
     return response.data;
   },
 
+  // v3: DELETE api-hft.upstox.com/v3/order/cancel — order_id moved from body to query param.
   cancelOrder: async (token: string, orderId: string) => {
-    const response = await api.delete(`${BASE_URL}/order/cancel`, {
+    const response = await api.delete(`${HFT_V3_URL}/order/cancel`, {
       headers: authHeaders(token),
       params: { order_id: orderId },
     });
     return response.data;
   },
 
+  // v3 GTT lives under a completely different path (`order/gtt/*` on api.upstox.com, not
+  // `gtt/*`) with a materially different schema: a `type: SINGLE|MULTIPLE` order made of 1-3
+  // `rules`, each with a `strategy` (ENTRY/TARGET/STOPLOSS), `trigger_type` (ABOVE/BELOW/
+  // IMMEDIATE — non-ENTRY rules must use IMMEDIATE), `trigger_price`, and optional
+  // `trailing_gap` (trailing stop-loss) / `market_protection`. Exactly one ENTRY rule is
+  // mandatory. See https://upstox.com/developer/api-documentation/place-gtt-order/
   placeGTT: async (token: string, gttData: any) => {
-    const response = await api.post(`${BASE_URL}/gtt/place`, gttData, {
+    const response = await api.post(`${V3_URL}/order/gtt/place`, gttData, {
       headers: {
         ...authHeaders(token),
         'Content-Type': 'application/json',
@@ -208,9 +247,30 @@ export const upstoxApi = {
     return response.data;
   },
 
+  modifyGTT: async (token: string, gttData: any) => {
+    const response = await api.put(`${V3_URL}/order/gtt/modify`, gttData, {
+      headers: {
+        ...authHeaders(token),
+        'Content-Type': 'application/json',
+      },
+    });
+    return response.data;
+  },
+
+  cancelGTT: async (token: string, gttOrderId: string) => {
+    const response = await api.delete(`${V3_URL}/order/gtt/cancel`, {
+      headers: {
+        ...authHeaders(token),
+        'Content-Type': 'application/json',
+      },
+      data: { gtt_order_id: gttOrderId },
+    });
+    return response.data;
+  },
+
   getGTTOrders: async (token: string) =>
     guardedRequest(`gtt-orders:${token.slice(-8)}`, 5000, async () => {
-      const response = await api.get(`${BASE_URL}/gtt/get-order-details`, {
+      const response = await api.get(`${V3_URL}/order/gtt`, {
         headers: authHeaders(token),
       });
       return response.data;
@@ -264,10 +324,9 @@ export const upstoxApi = {
       const nTo = normalizeToReal(toDate);
       const today = dateToYMD(new Date());
       let finalToDate = nTo;
-      
-      const isUnsupported = interval === '5minute' || interval === '15minute' || interval === '60minute';
-      const actualInterval = isUnsupported ? '1minute' : interval;
-      
+
+      const unitSpec = V3_CANDLE_UNIT[interval] || V3_CANDLE_UNIT['1minute'];
+
       // Resolve NFO/BFO Instrument Mapping for Simulation
       let mappedInstrumentKey = instrumentKey;
       if (SHIFT_DAYS > 0 && (instrumentKey.startsWith('NFO|') || instrumentKey.startsWith('BFO|'))) {
@@ -281,34 +340,19 @@ export const upstoxApi = {
           });
       }
 
-      if ((actualInterval === 'day' || actualInterval === '1day') && finalToDate >= normalizeToReal(today)) {
+      if (unitSpec.unit === 'days' && finalToDate >= normalizeToReal(today)) {
           const yesterday = new Date();
           yesterday.setDate(yesterday.getDate() - 1);
           finalToDate = normalizeToReal(dateToYMD(yesterday));
       }
 
       const response = await api.get(
-        `${BASE_URL}/historical-candle/${encodeURIComponent(mappedInstrumentKey)}/${actualInterval}/${finalToDate}/${nFrom}`,
+        `${V3_URL}/historical-candle/${encodeURIComponent(mappedInstrumentKey)}/${unitSpec.unit}/${unitSpec.interval}/${finalToDate}/${nFrom}`,
         { headers: authHeaders(token) }
       );
 
       if (response.data?.data?.candles) {
-          let raw = response.data.data.candles;
-          
-          if (isUnsupported) {
-              const factor = interval === '5minute' ? 5 : interval === '15minute' ? 15 : 60;
-              const aggregated: any[] = [];
-              const isDescending = new Date(raw[0][0]) > new Date(raw[raw.length-1][0]);
-              const sorted = isDescending ? [...raw].reverse() : raw;
-
-              for (let i = 0; i < sorted.length; i += factor) {
-                  const chunk = sorted.slice(i, i + factor);
-                  if (chunk.length === 0) continue;
-                  const open = chunk[0][1], high = Math.max(...chunk.map((c: any) => c[2])), low = Math.min(...chunk.map((c: any) => c[3])), close = chunk[chunk.length - 1][4], vol = chunk.reduce((acc: number, c: any) => acc + (c[5] || 0), 0);
-                  aggregated.push([chunk[0][0], open, high, low, close, vol]);
-              }
-              raw = isDescending ? aggregated.reverse() : aggregated;
-          }
+          const raw = response.data.data.candles;
 
           // Denormalize and stabilize IST
           response.data.data.candles = raw.map((c: any) => {
@@ -406,7 +450,7 @@ getFullQuote: async (token: string, instrumentKey: string) =>
       const fromDate = past.toISOString().split('T')[0];
       
       const response = await api.get(
-        `${BASE_URL}/historical-candle/${encodeURIComponent(instrumentKey)}/day/${toDate}/${fromDate}`,
+        `${V3_URL}/historical-candle/${encodeURIComponent(instrumentKey)}/days/1/${toDate}/${fromDate}`,
         {
           headers: authHeaders(token),
         }

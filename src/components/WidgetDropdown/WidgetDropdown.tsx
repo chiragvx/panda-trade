@@ -6,9 +6,10 @@ import {
 } from '@floating-ui/react';
 import autoAnimate from '@formkit/auto-animate';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Window, TextInput, Button, Separator } from 'react95';
 import { WIDGET_REGISTRY } from '../../widgets/registry';
 import * as Icons from 'lucide-react';
-import { COLOR, TYPE, BORDER } from '../../ds/tokens';
+import { COLOR, TYPE } from '../../ds/tokens';
 
 interface WidgetDropdownProps {
   isOpen: boolean;
@@ -42,12 +43,17 @@ export const WidgetDropdown: React.FC<WidgetDropdownProps> = ({ isOpen, onOpenCh
     }
   }, [isOpen]);
 
-  const filteredWidgets = useMemo(() =>
-    Object.values(WIDGET_REGISTRY).filter(w => {
-      const matchSearch = w.displayName.toLowerCase().includes(search.toLowerCase()) || w.category.toLowerCase().includes(search.toLowerCase());
+  const filteredWidgets = useMemo(() => {
+    // Word-by-word AND match, not a single substring test — "option chain" must find "Options
+    // Chain" even though that exact phrase never appears verbatim (missing the 's').
+    const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return Object.values(WIDGET_REGISTRY).filter(w => {
+      const haystack = `${w.displayName} ${w.category}`.toLowerCase();
+      const matchSearch = words.every((word) => haystack.includes(word));
       const matchCat = activeCategory === 'All' || w.category === activeCategory;
       return matchSearch && matchCat;
-    }), [search, activeCategory]);
+    });
+  }, [search, activeCategory]);
 
   const sections = useMemo(() => {
     const grouped = filteredWidgets.reduce((acc, w) => {
@@ -80,81 +86,66 @@ export const WidgetDropdown: React.FC<WidgetDropdownProps> = ({ isOpen, onOpenCh
               }}
               {...getFloatingProps()}
             >
-              <div style={{
-                background: COLOR.bg.overlay, border: BORDER.standard,
-                boxShadow: `0 16px 48px rgba(0,0,0,0.8)`,
-                display: 'flex', flexDirection: 'column', maxHeight: '480px',
-              }}>
+              <Window shadow style={{ display: 'flex', flexDirection: 'column', maxHeight: '480px', width: '100%', boxSizing: 'border-box' }}>
                 {/* Search */}
-                <div style={{ display: 'flex', alignItems: 'center', padding: '8px', borderBottom: BORDER.standard, background: COLOR.bg.elevated }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', padding: '4px 8px' }}>
-                        <Icons.Search size={14} color={COLOR.text.muted} />
-                        <input
-                            autoFocus
-                            value={search}
-                            onChange={e => setSearch(e.target.value)}
-                            placeholder="Search modules..."
-                            style={{
-                            flex: 1, background: 'transparent', border: 'none',
-                            fontFamily: TYPE.family.mono, fontSize: '11px', color: COLOR.text.primary,
-                            outline: 'none', caretColor: COLOR.semantic.info,
-                            }}
-                        />
-                    </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px' }}>
+                  <Icons.Search size={14} color={COLOR.text.muted} />
+                  <TextInput
+                    autoFocus
+                    fullWidth
+                    value={search}
+                    onChange={e => setSearch(e.target.value)}
+                    placeholder="Search modules..."
+                  />
                 </div>
 
+                <Separator />
+
                 {/* Categories */}
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px', borderBottom: BORDER.standard, background: COLOR.bg.surface, padding: '2px 4px' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', padding: '6px' }}>
                   {CATEGORIES.map(cat => (
-                    <button key={cat} onClick={() => setActiveCategory(cat)} style={{
-                      padding: '8px 12px', background: 'transparent', border: 'none',
-                      borderBottom: activeCategory === cat ? `2px solid ${COLOR.semantic.info}` : '2px solid transparent',
-                      fontFamily: TYPE.family.mono, fontSize: TYPE.size.xs, cursor: 'pointer',
-                      color: activeCategory === cat ? COLOR.text.primary : COLOR.text.muted,
-                      transition: 'color 80ms linear', whiteSpace: 'nowrap', fontWeight: TYPE.weight.black, letterSpacing: '0.02em'
-                    }}>{cat}</button>
+                    <Button
+                      key={cat}
+                      variant="thin"
+                      size="sm"
+                      active={activeCategory === cat}
+                      onClick={() => setActiveCategory(cat)}
+                    >
+                      {cat}
+                    </Button>
                   ))}
                 </div>
+
+                <Separator />
 
                 {/* Content */}
                 <div ref={contentRef} style={{ flex: 1, overflowY: 'auto', padding: '10px' }}>
                   {sections.length === 0 ? (
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '60px' }}>
-                      <span style={{ fontFamily: TYPE.family.mono, fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.black }}>No Results</span>
+                      <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.black }}>No Results</span>
                     </div>
                   ) : (
                     sections.map(([category, widgets]) => (
                       <div key={category} style={{ marginBottom: '12px' }}>
-                        <div style={{
-                          fontFamily: TYPE.family.mono, fontSize: TYPE.size.xs, color: COLOR.text.muted,
-                          textTransform: 'none', marginBottom: '6px', fontWeight: TYPE.weight.black
-                        }}>
+                        <div style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, marginBottom: '6px', fontWeight: TYPE.weight.black }}>
                           {category}
                         </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '4px' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px' }}>
                           {widgets.map(w => {
                             const Icon = (Icons as any)[w.icon] || Icons.Box;
                             return (
-                              <button
+                              <Button
                                 key={w.id}
+                                size="sm"
+                                fullWidth
                                 onClick={() => addWidget(w.id, w.displayName)}
-                                style={{
-                                  display: 'flex', alignItems: 'center', gap: '8px',
-                                  padding: '8px', background: COLOR.bg.surface,
-                                  border: BORDER.standard, borderRadius: 0, cursor: 'pointer', textAlign: 'left',
-                                  transition: 'background 80ms linear, border-color 80ms linear',
-                                }}
-                                onMouseEnter={e => { e.currentTarget.style.background = COLOR.interactive.hover; e.currentTarget.style.borderColor = COLOR.semantic.info; }}
-                                onMouseLeave={e => { e.currentTarget.style.background = COLOR.bg.surface; e.currentTarget.style.borderColor = COLOR.bg.border; }}
+                                style={{ justifyContent: 'flex-start', gap: '8px' }}
                               >
-                                <Icon size={14} color={COLOR.text.muted} />
-                                <span style={{
-                                  fontFamily: TYPE.family.mono, fontSize: '11px',
-                                  color: COLOR.text.primary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                                }}>
+                                <Icon size={14} />
+                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                   {w.displayName}
                                 </span>
-                              </button>
+                              </Button>
                             );
                           })}
                         </div>
@@ -162,7 +153,7 @@ export const WidgetDropdown: React.FC<WidgetDropdownProps> = ({ isOpen, onOpenCh
                     ))
                   )}
                 </div>
-              </div>
+              </Window>
             </motion.div>
           </FloatingFocusManager>
         </FloatingPortal>

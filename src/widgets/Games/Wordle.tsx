@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, CheckCircle, Delete, RefreshCw } from 'lucide-react';
+import { Frame, GroupBox } from 'react95';
 import { Button, COLOR, SPACE, Text, TYPE } from '../../ds';
 import { useWatchlistStore } from '../../store/useStore';
 import { useUpstoxStore } from '../../store/useUpstoxStore';
@@ -155,10 +156,10 @@ export const WordleGame: React.FC = () => {
 
   const tileStyle = (status?: LetterState, active?: boolean): React.CSSProperties => {
     if (status === 'correct') {
-      return { background: COLOR.semantic.up, border: `1px solid ${COLOR.semantic.up}`, color: COLOR.text.inverse };
+      return { background: COLOR.semantic.up, border: `1px solid ${COLOR.semantic.up}`, color: COLOR.text.onUp };
     }
     if (status === 'present') {
-      return { background: COLOR.semantic.warning, border: `1px solid ${COLOR.semantic.warning}`, color: COLOR.text.inverse };
+      return { background: COLOR.semantic.warning, border: `1px solid ${COLOR.semantic.warning}`, color: COLOR.text.onWarning };
     }
     if (status === 'absent') {
       return { background: COLOR.bg.elevated, border: `1px solid ${COLOR.bg.border}`, color: COLOR.text.muted };
@@ -187,6 +188,15 @@ export const WordleGame: React.FC = () => {
         <Text size="xs" color="muted" weight="bold">Guess the hidden five-letter symbol.</Text>
       </div>
 
+      {/*
+        Tiles keep their own hand-set background colors (correct/present/absent) —
+        that color coding IS the game's core feedback and a react95 primitive's
+        bevel/background can't be recolored per-cell without breaking the migration's
+        "component chrome stays theme-default" rule, so the cells themselves stay
+        plain divs. The grid as a whole gets a real sunken react95 Frame bezel so it
+        reads as an intentional Win95 "board", same treatment as Minesweeper's grid.
+      */}
+      <Frame variant="field" style={{ padding: SPACE[3] }}>
       <div style={{ display: 'grid', gap: SPACE[2] }}>
         {Array.from({ length: MAX_GUESSES }).map((_, rowIndex) => {
           const guess = guesses[rowIndex] || (rowIndex === guesses.length ? currentGuess : '');
@@ -221,16 +231,19 @@ export const WordleGame: React.FC = () => {
           );
         })}
       </div>
+      </Frame>
 
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: SPACE[2], minHeight: '3rem', textAlign: 'center' }}>
-        {gameOver ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[2], color: win ? COLOR.semantic.up : COLOR.semantic.down }}>
-            {win ? <CheckCircle size={14} /> : <AlertCircle size={14} />}
-            <Text size="xs" color={win ? 'up' : 'down'} weight="bold">{message}</Text>
-          </div>
-        ) : (
-          <Text size="xs" color="muted" weight="bold">{message}</Text>
-        )}
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: SPACE[2], minHeight: '3rem', textAlign: 'center', width: '100%', maxWidth: '18rem' }}>
+        <Frame variant="status" style={{ width: '100%', padding: `${SPACE[1]} ${SPACE[2]}` }}>
+          {gameOver ? (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: SPACE[2] }}>
+              {win ? <CheckCircle size={14} color={COLOR.semantic.up} /> : <AlertCircle size={14} color={COLOR.semantic.down} />}
+              <Text size="xs" color={win ? 'up' : 'down'} weight="bold">{message}</Text>
+            </div>
+          ) : (
+            <Text size="xs" color="muted" weight="bold" style={{ display: 'block' }}>{message}</Text>
+          )}
+        </Frame>
 
         {gameOver && (
           <Button variant="accent" size="sm" onClick={initGame}>
@@ -240,30 +253,40 @@ export const WordleGame: React.FC = () => {
         )}
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: SPACE[2], alignItems: 'center' }}>
-        {KEYBOARD_ROWS.map((row, rowIndex) => (
-          <div key={row} style={{ display: 'flex', gap: SPACE[1], justifyContent: 'center' }}>
-            {rowIndex === 2 && (
-              <KeyButton label="Enter" wide onClick={submitGuess} />
-            )}
-            {row.split('').map((letter) => (
-              <KeyButton
-                key={letter}
-                label={letter}
-                onClick={() => pushLetter(letter)}
-                state={keyboardState.get(letter)}
-              />
-            ))}
-            {rowIndex === 2 && (
-              <KeyButton label="Back" wide onClick={popLetter} icon={<Delete size={12} />} />
-            )}
-          </div>
-        ))}
-      </div>
+      {/*
+        Same reasoning as the tile grid above: individual keys keep their own
+        correct/present/absent background coloring (unchanged, plain buttons) since
+        that's the core letter-status feedback — only the cluster as a whole gets
+        real react95 chrome, via a GroupBox fieldset.
+      */}
+      <GroupBox label="Keyboard" style={{ width: '100%', maxWidth: '24rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: SPACE[2], alignItems: 'center' }}>
+          {KEYBOARD_ROWS.map((row, rowIndex) => (
+            <div key={row} style={{ display: 'flex', gap: SPACE[1], justifyContent: 'center' }}>
+              {rowIndex === 2 && (
+                <KeyButton label="Enter" wide onClick={submitGuess} />
+              )}
+              {row.split('').map((letter) => (
+                <KeyButton
+                  key={letter}
+                  label={letter}
+                  onClick={() => pushLetter(letter)}
+                  state={keyboardState.get(letter)}
+                />
+              ))}
+              {rowIndex === 2 && (
+                <KeyButton label="Back" wide onClick={popLetter} icon={<Delete size={12} />} />
+              )}
+            </div>
+          ))}
+        </div>
+      </GroupBox>
 
-      <Text size="xs" color="muted" weight="bold" style={{ textAlign: 'center', letterSpacing: TYPE.letterSpacing.wide }}>
-        Word pool: {validWords.length} live symbols{validWords === FALLBACK_WORDS ? ' + fallback set' : ''}
-      </Text>
+      <Frame variant="status" style={{ width: '100%', maxWidth: '24rem', padding: `${SPACE[1]} ${SPACE[2]}` }}>
+        <Text size="xs" color="muted" weight="bold" style={{ textAlign: 'center', letterSpacing: TYPE.letterSpacing.wide, display: 'block' }}>
+          Word pool: {validWords.length} live symbols{validWords === FALLBACK_WORDS ? ' + fallback set' : ''}
+        </Text>
+      </Frame>
     </div>
   );
 };
@@ -282,11 +305,11 @@ const KeyButton: React.FC<{
   if (state === 'correct') {
     background = COLOR.semantic.up;
     borderColor = COLOR.semantic.up;
-    color = COLOR.text.inverse;
+    color = COLOR.text.onUp;
   } else if (state === 'present') {
     background = COLOR.semantic.warning;
     borderColor = COLOR.semantic.warning;
-    color = COLOR.text.inverse;
+    color = COLOR.text.onWarning;
   } else if (state === 'absent') {
     background = COLOR.bg.elevated;
     borderColor = COLOR.bg.border;

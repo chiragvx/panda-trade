@@ -1,7 +1,8 @@
 import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
-import { Plane, Search, RefreshCw, Loader2, Radar, ShieldAlert, SlidersHorizontal, X } from 'lucide-react';
+import { Plane, Search, RefreshCw, Radar, ShieldAlert, SlidersHorizontal, X } from 'lucide-react';
 import { MapContainer, TileLayer, Marker, Popup, useMap, ZoomControl } from 'react-leaflet';
 import L from 'leaflet';
+import { Button, Frame, Hourglass, MenuList, MenuListItem, ScrollView, TextInput } from 'react95';
 import { COLOR, TYPE, BORDER, SPACE, Text, Badge, WidgetShell, EmptyState } from '../../ds';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import axios from 'axios';
@@ -139,17 +140,16 @@ const FilterDropdown: React.FC<{
 
   return (
     <div ref={ref} style={{ position: 'relative' }}>
-      <button
+      <Button
+        variant="thin"
+        size="sm"
+        active={!!value}
         onClick={() => { setOpen(o => !o); setSearch(''); }}
         style={{
           display: 'flex', alignItems: 'center', gap: '4px',
-          padding: '3px 7px',
-          background: value ? `${COLOR.semantic.info}18` : COLOR.bg.surface,
-          border: `1px solid ${value ? COLOR.semantic.info + '55' : COLOR.bg.border}`,
-          color: value ? COLOR.semantic.info : COLOR.text.muted,
           fontSize: '10px', fontFamily: TYPE.family.mono, fontWeight: 600,
-          cursor: 'pointer', letterSpacing: '0.05em', whiteSpace: 'nowrap',
-          transition: 'all 80ms linear',
+          letterSpacing: '0.05em', whiteSpace: 'nowrap',
+          color: value ? COLOR.semantic.info : undefined,
         }}
       >
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '90px' }}>
@@ -163,79 +163,57 @@ const FilterDropdown: React.FC<{
         ) : (
           <span style={{ marginLeft: '1px', fontSize: '8px', opacity: 0.5 }}>▾</span>
         )}
-      </button>
+      </Button>
 
       {open && (
         <div style={{
           position: 'absolute', top: 'calc(100% + 3px)', left: 0, zIndex: 2000,
-          background: COLOR.bg.elevated, border: BORDER.standard,
           minWidth: '200px', maxWidth: '260px',
-          boxShadow: '0 12px 40px rgba(0,0,0,0.9)',
         }}>
-          <div style={{ padding: '6px', borderBottom: BORDER.standard }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: COLOR.bg.surface, border: BORDER.standard, padding: '4px 8px' }}>
-              <Search size={10} color={COLOR.text.muted} />
-              <input
-                ref={inputRef}
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                placeholder="Search..."
-                style={{
-                  background: 'transparent', border: 'none', outline: 'none',
-                  color: COLOR.text.primary, fontFamily: TYPE.family.mono,
-                  fontSize: '10px', width: '100%',
-                }}
-              />
-            </div>
-          </div>
-          <div style={{ maxHeight: '220px', overflowY: 'auto' }} className="custom-scrollbar">
-            <FilterOption
-              label="ALL"
-              count={options.reduce((s, o) => s + (o.count ?? 0), 0)}
-              active={!value}
-              onClick={() => { onChange(''); setOpen(false); setSearch(''); }}
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', marginBottom: '2px' }}>
+            <Search size={10} color={COLOR.text.muted} style={{ position: 'absolute', left: '7px', zIndex: 1, pointerEvents: 'none' }} />
+            <TextInput
+              ref={inputRef}
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Search..."
+              fullWidth
+              style={{ paddingLeft: '20px', fontFamily: TYPE.family.mono, fontSize: '10px' }}
             />
+          </div>
+          <MenuList fullWidth shadow style={{ maxHeight: '220px', overflowY: 'auto', display: 'block' }} className="custom-scrollbar">
+            <MenuListItem
+              primary={!value}
+              style={{ width: '100%', fontFamily: TYPE.family.mono, fontSize: '10px' }}
+              onClick={() => { onChange(''); setOpen(false); setSearch(''); }}
+            >
+              <span>ALL</span>
+              <span style={{ fontSize: '9px', color: 'inherit', opacity: 0.65, marginLeft: '10px' }}>
+                {options.reduce((s, o) => s + (o.count ?? 0), 0)}
+              </span>
+            </MenuListItem>
             {filtered.map(o => (
-              <FilterOption
+              <MenuListItem
                 key={o.value}
-                label={o.label}
-                count={o.count}
-                active={value === o.value}
+                primary={value === o.value}
+                style={{ width: '100%', fontFamily: TYPE.family.mono, fontSize: '10px' }}
                 onClick={() => { onChange(o.value); setOpen(false); setSearch(''); }}
-              />
+              >
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.label}</span>
+                {o.count !== undefined && (
+                  <span style={{ fontSize: '9px', color: 'inherit', opacity: 0.65, marginLeft: '10px', flexShrink: 0 }}>
+                    {o.count}
+                  </span>
+                )}
+              </MenuListItem>
             ))}
             {filtered.length === 0 && (
               <div style={{ padding: '14px 10px', fontSize: '10px', color: COLOR.text.muted, textAlign: 'center', fontFamily: TYPE.family.mono }}>
                 NO MATCHES
               </div>
             )}
-          </div>
+          </MenuList>
         </div>
-      )}
-    </div>
-  );
-};
-
-const FilterOption: React.FC<{ label: string; count?: number; active: boolean; onClick: () => void }> = ({ label, count, active, onClick }) => {
-  const [hovered, setHovered] = useState(false);
-  return (
-    <div
-      onClick={onClick}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        padding: '6px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-        cursor: 'pointer', borderBottom: BORDER.standard,
-        background: active ? `${COLOR.semantic.info}12` : hovered ? COLOR.bg.overlay : 'transparent',
-      }}
-    >
-      <span style={{ fontSize: '10px', fontFamily: TYPE.family.mono, fontWeight: active ? 700 : 400, color: active ? COLOR.semantic.info : COLOR.text.secondary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-        {label}
-      </span>
-      {count !== undefined && (
-        <span style={{ fontSize: '9px', color: COLOR.text.muted, marginLeft: '10px', flexShrink: 0, fontFamily: TYPE.family.mono }}>
-          {count}
-        </span>
       )}
     </div>
   );
@@ -453,9 +431,9 @@ const AirTraffic: React.FC = () => {
         <WidgetShell.Toolbar.Right>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Text family="mono" size="xs" color="muted">{lastUpdate.toLocaleTimeString()}</Text>
-            <button onClick={() => mapBounds && fetchFlights(mapBounds, statusFilter)} style={{ background: 'none', border: 'none', color: COLOR.text.muted, cursor: 'pointer' }}>
+            <Button size="sm" square onClick={() => mapBounds && fetchFlights(mapBounds, statusFilter)} title="Refresh">
               <RefreshCw size={12} style={{ animation: loading ? 'spin 1.5s linear infinite' : 'none' }} />
-            </button>
+            </Button>
           </div>
         </WidgetShell.Toolbar.Right>
       </WidgetShell.Toolbar>
@@ -466,9 +444,15 @@ const AirTraffic: React.FC = () => {
 
           {/* Search */}
           <div style={{ padding: SPACE[3], background: COLOR.bg.elevated, borderBottom: BORDER.standard }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[2], background: COLOR.bg.surface, border: BORDER.standard, padding: '6px 10px', borderRadius: '2px' }}>
-              <Search size={13} color={COLOR.text.muted} />
-              <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Ident Filter..." style={{ background: 'transparent', border: 'none', outline: 'none', color: COLOR.text.primary, fontSize: TYPE.size.xs, width: '100%', fontFamily: TYPE.family.mono }} />
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+              <Search size={13} color={COLOR.text.muted} style={{ position: 'absolute', left: '8px', zIndex: 1, pointerEvents: 'none' }} />
+              <TextInput
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder="Ident Filter..."
+                fullWidth
+                style={{ paddingLeft: '24px', fontSize: TYPE.size.xs, fontFamily: TYPE.family.mono }}
+              />
             </div>
           </div>
 
@@ -486,25 +470,18 @@ const AirTraffic: React.FC = () => {
               <Text size="xs" weight="black" color={activeFilterCount > 0 ? 'primary' : 'muted'}>
                 FILTERS
               </Text>
-              {activeFilterCount > 0 && (
-                <span style={{
-                  fontSize: '9px', fontFamily: TYPE.family.mono, fontWeight: 700,
-                  background: COLOR.semantic.info, color: COLOR.bg.base,
-                  padding: '1px 5px', letterSpacing: '0.04em',
-                }}>
-                  {activeFilterCount}
-                </span>
-              )}
+              {activeFilterCount > 0 && <Badge label={String(activeFilterCount)} variant="info" />}
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               {activeFilterCount > 0 && (
-                <button
+                <Button
+                  size="sm"
+                  square
                   onClick={e => { e.stopPropagation(); setFilters(EMPTY_FILTERS); setStatusFilter('AIR'); }}
-                  style={{ background: 'none', border: 'none', color: COLOR.text.muted, cursor: 'pointer', display: 'flex', alignItems: 'center', padding: '2px' }}
                   title="Clear all filters"
                 >
                   <X size={10} />
-                </button>
+                </Button>
               )}
               <span style={{ fontSize: '9px', color: COLOR.text.muted, fontFamily: TYPE.family.mono }}>
                 {filtersOpen ? '▲' : '▼'}
@@ -516,7 +493,7 @@ const AirTraffic: React.FC = () => {
           {filtersOpen && (
             <div style={{
               padding: '8px 10px', borderBottom: BORDER.standard,
-              background: COLOR.bg.base, display: 'flex', flexWrap: 'wrap', gap: '6px',
+              background: COLOR.bg.surface, display: 'flex', flexWrap: 'wrap', gap: '6px',
             }}>
               <FilterDropdown
                 label="AIRBORNE"
@@ -562,12 +539,12 @@ const AirTraffic: React.FC = () => {
           )}
 
           {/* Flight list */}
-          <div style={{ flex: 1, overflowY: 'auto' }} className="custom-scrollbar">
+          <ScrollView shadow style={{ flex: 1, minHeight: 0 }}>
             {error ? (
               <EmptyState icon={<ShieldAlert size={48} color={COLOR.semantic.down} strokeWidth={1} />} message="API_REJECTION" subMessage={error} />
             ) : loading && flights.length === 0 ? (
-              <div style={{ padding: '60px 20px', textAlign: 'center', opacity: 0.5 }}>
-                <Loader2 size={24} className="spin" style={{ margin: '0 auto 12px' }} />
+              <div style={{ padding: '60px 20px', textAlign: 'center', opacity: 0.5, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                <Hourglass size={24} style={{ marginBottom: '12px' }} />
                 <Text size="xs" weight="black">ACQUIRING_DATA...</Text>
               </div>
             ) : filteredFlights.length === 0 ? (
@@ -577,15 +554,15 @@ const AirTraffic: React.FC = () => {
                 <FlightRow key={f.fa_flight_id} flight={f} active={selectedFlight?.fa_flight_id === f.fa_flight_id} onClick={() => setSelectedFlight(f)} />
               ))
             )}
-          </div>
+          </ScrollView>
 
           {/* Footer */}
-          <div style={{ height: '32px', display: 'flex', alignItems: 'center', paddingLeft: '12px', paddingRight: '12px', borderTop: BORDER.standard, justifyContent: 'space-between' }}>
+          <Frame variant="status" style={{ height: '32px', display: 'flex', alignItems: 'center', paddingLeft: '12px', paddingRight: '12px', justifyContent: 'space-between' }}>
             <Text size="xs" weight="black" color="muted">TRACKS: {filteredFlights.length}</Text>
             {filteredFlights.length !== flights.length && (
               <Text size="xs" color="muted" family="mono">/ {flights.length} total</Text>
             )}
-          </div>
+          </Frame>
         </div>
 
         {/* ── Map ─────────────────────────────────────────────────────── */}
@@ -613,14 +590,12 @@ const AirTraffic: React.FC = () => {
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
         .spin { animation: spin 1s linear infinite; }
         .at-popup .leaflet-popup-content-wrapper {
-          background: ${COLOR.bg.base};
-          border: 1px solid ${COLOR.bg.border};
-          border-radius: 2px;
-          box-shadow: 0 8px 40px rgba(0,0,0,0.95);
+          background: transparent;
+          box-shadow: none;
           padding: 0;
-          color: ${COLOR.text.primary};
+          border-radius: 0;
         }
-        .at-popup .leaflet-popup-tip { background: ${COLOR.bg.border}; }
+        .at-popup .leaflet-popup-tip { background: ${COLOR.bg.surface}; border-radius: 0; }
         .at-popup .leaflet-popup-content { margin: 0; min-width: 300px; }
         .at-popup .leaflet-popup-close-button { color: ${COLOR.text.muted} !important; font-size: 18px; top: 10px; right: 10px; z-index: 1; }
         .at-popup .leaflet-popup-close-button:hover { color: ${COLOR.text.primary} !important; background: none; }
@@ -633,7 +608,13 @@ const AirTraffic: React.FC = () => {
 const FlightRow: React.FC<{ flight: AircraftState; active: boolean; onClick: () => void }> = ({ flight, active, onClick }) => {
   const color = catColor(flight.category);
   return (
-    <div onClick={onClick} style={{ padding: '10px 12px', borderBottom: BORDER.standard, cursor: 'pointer', background: active ? `${color}12` : 'transparent', borderLeft: `3px solid ${active ? color : 'transparent'}` }}>
+    <div
+      onClick={onClick}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
+      role="button"
+      tabIndex={0}
+      style={{ padding: '10px 12px', borderBottom: BORDER.standard, cursor: 'pointer', background: active ? `color-mix(in srgb, ${color} 7%, transparent)` : 'transparent', borderLeft: `3px solid ${active ? color : 'transparent'}` }}
+    >
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
         <Text weight="black" size="md" color={active ? 'primary' : 'secondary'}>{flight.ident}</Text>
         <Badge label={flight.aircraft_type} variant="muted" />
@@ -661,7 +642,7 @@ const AltArrow: React.FC<{ change?: string }> = ({ change }) => {
 
 const DataCell: React.FC<{ label: string; value: React.ReactNode; span?: boolean }> = ({ label, value, span }) => (
   <div style={{ gridColumn: span ? 'span 2' : undefined }}>
-    <div style={{ fontSize: '10px', color: COLOR.text.muted, fontFamily: TYPE.family.mono, marginBottom: '3px', letterSpacing: '0.05em' }}>{label}</div>
+    <div style={{ fontSize: '10px', color: COLOR.text.muted, marginBottom: '3px', letterSpacing: '0.05em' }}>{label}</div>
     <div style={{ fontFamily: TYPE.family.mono, fontSize: TYPE.size.xs, color: COLOR.text.primary, fontWeight: 600 }}>{value}</div>
   </div>
 );
@@ -675,11 +656,11 @@ const PopupContent: React.FC<{ flight: AircraftState; details: FlightDetails | n
     : COLOR.semantic.info;
 
   return (
-    <div style={{ background: COLOR.bg.base, color: COLOR.text.primary, minWidth: '300px', fontFamily: TYPE.family.mono }}>
+    <Frame variant="window" shadow style={{ color: COLOR.text.primary, minWidth: '300px' }}>
       <div style={{ padding: '12px 14px 10px', borderBottom: BORDER.standard, background: COLOR.bg.elevated, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '3px' }}>
-            <span style={{ fontSize: TYPE.size.lg, fontWeight: 700, color }}>{flight.ident}</span>
+            <span style={{ fontSize: TYPE.size.lg, fontWeight: 700, color, fontFamily: TYPE.family.mono }}>{flight.ident}</span>
             <span style={{ fontSize: '9px', padding: '2px 5px', border: `1px solid ${color}`, color, letterSpacing: '0.06em' }}>{flight.category}</span>
             {details?.diverted && <span style={{ fontSize: '9px', padding: '2px 5px', border: `1px solid ${COLOR.semantic.warning}`, color: COLOR.semantic.warning }}>DIVERTED</span>}
             {details?.cancelled && <span style={{ fontSize: '9px', padding: '2px 5px', border: `1px solid ${COLOR.semantic.down}`, color: COLOR.semantic.down }}>CNCL</span>}
@@ -695,15 +676,15 @@ const PopupContent: React.FC<{ flight: AircraftState; details: FlightDetails | n
       <div style={{ padding: '12px 14px', borderBottom: BORDER.standard }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: progress != null ? '10px' : 0 }}>
           <div>
-            <div style={{ fontSize: TYPE.size.md, fontWeight: 700, color: COLOR.text.primary }}>{flight.origin}</div>
+            <div style={{ fontSize: TYPE.size.md, fontWeight: 700, color: COLOR.text.primary, fontFamily: TYPE.family.mono }}>{flight.origin}</div>
             {details?.origin_city && <div style={{ fontSize: '10px', color: COLOR.text.muted, marginTop: '1px' }}>{details.origin_city}</div>}
           </div>
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', margin: '0 12px', paddingTop: '2px' }}>
             <Plane size={12} color={COLOR.text.muted} />
-            {progress != null && <div style={{ fontSize: '10px', color, marginTop: '2px', fontWeight: 600 }}>{progress}%</div>}
+            {progress != null && <div style={{ fontSize: '10px', color, marginTop: '2px', fontWeight: 600, fontFamily: TYPE.family.mono }}>{progress}%</div>}
           </div>
           <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: TYPE.size.md, fontWeight: 700, color: COLOR.text.primary }}>{flight.destination}</div>
+            <div style={{ fontSize: TYPE.size.md, fontWeight: 700, color: COLOR.text.primary, fontFamily: TYPE.family.mono }}>{flight.destination}</div>
             {details?.destination_city && <div style={{ fontSize: '10px', color: COLOR.text.muted, marginTop: '1px' }}>{details.destination_city}</div>}
           </div>
         </div>
@@ -714,8 +695,8 @@ const PopupContent: React.FC<{ flight: AircraftState; details: FlightDetails | n
         )}
         <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
           <span style={{ fontSize: '10px', color: statusColor, fontWeight: 600, letterSpacing: '0.05em' }}>{flight.status.toUpperCase()}</span>
-          {details?.route_distance && <span style={{ fontSize: '10px', color: COLOR.text.muted }}>· {details.route_distance.toLocaleString()} NM</span>}
-          {details?.filed_altitude && <span style={{ fontSize: '10px', color: COLOR.text.muted }}>· FL{details.filed_altitude}</span>}
+          {details?.route_distance && <span style={{ fontSize: '10px', color: COLOR.text.muted, fontFamily: TYPE.family.mono }}>· {details.route_distance.toLocaleString()} NM</span>}
+          {details?.filed_altitude && <span style={{ fontSize: '10px', color: COLOR.text.muted, fontFamily: TYPE.family.mono }}>· FL{details.filed_altitude}</span>}
         </div>
       </div>
 
@@ -742,11 +723,11 @@ const PopupContent: React.FC<{ flight: AircraftState; details: FlightDetails | n
             <div style={{ display: 'flex', gap: '14px' }}>
               <div>
                 <div style={{ fontSize: '9px', color: COLOR.text.muted, marginBottom: '2px' }}>SCH</div>
-                <div style={{ fontSize: TYPE.size.xs, fontWeight: 600 }}>{fmtTime(details.scheduled_out)}</div>
+                <div style={{ fontSize: TYPE.size.xs, fontWeight: 600, fontFamily: TYPE.family.mono }}>{fmtTime(details.scheduled_out)}</div>
               </div>
               <div>
                 <div style={{ fontSize: '9px', color: COLOR.text.muted, marginBottom: '2px' }}>ACT</div>
-                <div style={{ fontSize: TYPE.size.xs, fontWeight: 600, color: details.actual_out ? COLOR.semantic.up : COLOR.text.muted }}>{fmtTime(details.actual_out || details.estimated_out)}</div>
+                <div style={{ fontSize: TYPE.size.xs, fontWeight: 600, fontFamily: TYPE.family.mono, color: details.actual_out ? COLOR.semantic.up : COLOR.text.muted }}>{fmtTime(details.actual_out || details.estimated_out)}</div>
               </div>
             </div>
           </div>
@@ -755,11 +736,11 @@ const PopupContent: React.FC<{ flight: AircraftState; details: FlightDetails | n
             <div style={{ display: 'flex', gap: '14px' }}>
               <div>
                 <div style={{ fontSize: '9px', color: COLOR.text.muted, marginBottom: '2px' }}>SCH</div>
-                <div style={{ fontSize: TYPE.size.xs, fontWeight: 600 }}>{fmtTime(details.scheduled_in)}</div>
+                <div style={{ fontSize: TYPE.size.xs, fontWeight: 600, fontFamily: TYPE.family.mono }}>{fmtTime(details.scheduled_in)}</div>
               </div>
               <div>
                 <div style={{ fontSize: '9px', color: COLOR.text.muted, marginBottom: '2px' }}>EST</div>
-                <div style={{ fontSize: TYPE.size.xs, fontWeight: 600 }}>{fmtTime(details.actual_in || details.estimated_in)}</div>
+                <div style={{ fontSize: TYPE.size.xs, fontWeight: 600, fontFamily: TYPE.family.mono }}>{fmtTime(details.actual_in || details.estimated_in)}</div>
               </div>
             </div>
           </div>
@@ -768,16 +749,16 @@ const PopupContent: React.FC<{ flight: AircraftState; details: FlightDetails | n
 
       {loading && (
         <div style={{ padding: '8px 14px', display: 'flex', alignItems: 'center', gap: '8px', borderBottom: BORDER.standard }}>
-          <Loader2 size={11} style={{ animation: 'spin 1s linear infinite', color: COLOR.text.muted }} />
+          <Hourglass size={11} />
           <span style={{ fontSize: '10px', color: COLOR.text.muted, letterSpacing: '0.05em' }}>FETCHING DETAILS...</span>
         </div>
       )}
 
       <div style={{ padding: '8px 14px', background: COLOR.bg.elevated }}>
         <div style={{ fontSize: '9px', color: COLOR.text.muted, marginBottom: '2px', letterSpacing: '0.05em' }}>FLIGHT ID</div>
-        <div style={{ fontSize: '10px', color: COLOR.text.muted, wordBreak: 'break-all' }}>{flight.fa_flight_id}</div>
+        <div style={{ fontSize: '10px', color: COLOR.text.muted, wordBreak: 'break-all', fontFamily: TYPE.family.mono }}>{flight.fa_flight_id}</div>
       </div>
-    </div>
+    </Frame>
   );
 };
 

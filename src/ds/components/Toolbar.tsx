@@ -1,4 +1,5 @@
 import React from 'react';
+import { Toolbar as R95Toolbar } from 'react95';
 import { BORDER, COLOR, LAYOUT, SPACE } from '../tokens';
 
 const TONE_ACCENT: Record<string, string | undefined> = {
@@ -17,6 +18,10 @@ interface ToolbarProps {
   style?: React.CSSProperties;
 }
 
+// react95's own Toolbar ships with no background/border of its own (it is just
+// a flex row + padding reset), so composing it here isn't overriding any of
+// its chrome — we're just using it as the flex-row primitive and layering our
+// app-specific surface/border on top via style, same as before.
 export const Toolbar: React.FC<ToolbarProps> & {
   Left: React.FC<{ children: React.ReactNode; style?: React.CSSProperties }>;
   Center: React.FC<{ children: React.ReactNode; style?: React.CSSProperties }>;
@@ -32,12 +37,12 @@ export const Toolbar: React.FC<ToolbarProps> & {
 }) => {
   const accentColor = TONE_ACCENT[tone];
   return (
-    <div
+    <R95Toolbar
+      noPadding
       className={className}
       style={{
         minHeight: height,
         height,
-        display: 'flex',
         alignItems: stretch ? 'stretch' : 'center',
         justifyContent: stretch ? 'flex-start' : 'space-between',
         gap: stretch ? 0 : SPACE[1],
@@ -50,7 +55,7 @@ export const Toolbar: React.FC<ToolbarProps> & {
       }}
     >
       {children}
-    </div>
+    </R95Toolbar>
   );
 };
 

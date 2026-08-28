@@ -22,11 +22,13 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({ title, subtitle, a
     }}
   >
     <div style={{ display: 'flex', flexDirection: 'column', gap: SPACE[1], minWidth: 0 }}>
-      <span style={{ fontFamily: TYPE.family.mono, fontSize: TYPE.size.xl, fontWeight: TYPE.weight.bold, color: COLOR.text.primary }}>
+      {/* Heading text, not tabular data — no fontFamily override, inherits
+          ms_sans_serif from <body> like any other react95 chrome. */}
+      <span style={{ fontSize: TYPE.size.xl, fontWeight: TYPE.weight.bold, color: COLOR.text.primary }}>
         {maybeHumanizeNode(title)}
       </span>
       {subtitle ? (
-        <span style={{ fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm, color: COLOR.text.muted, lineHeight: TYPE.lineHeight.standard }}>
+        <span style={{ fontSize: TYPE.size.sm, color: COLOR.text.muted, lineHeight: TYPE.lineHeight.standard }}>
           {maybeHumanizeNode(subtitle)}
         </span>
       ) : null}

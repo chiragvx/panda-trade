@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshCw, ShoppingBag, TrendingUp, Wallet, Edit2, X, Info } from 'lucide-react';
+import { Tabs, Tab } from 'react95';
 import {
-  COLOR, TYPE, BORDER, SPACE,
+  COLOR, BORDER,
   Text, Badge, Price, Change,
   WidgetShell, DataTable, EmptyState, HoverActions,
   Button,
@@ -12,7 +13,7 @@ import { upstoxApi } from '../../services/upstoxApi';
 import { useToastStore } from '../../components/ToastContainer';
 import { buildSymbolFromFeed, getDisplayTicker } from '../../utils/liveSymbols';
 
-type Tab = 'orders' | 'positions' | 'holdings';
+type ActivityTab = 'orders' | 'positions' | 'holdings';
 
 const toNum = (v: unknown, fallback = 0) => {
   const n = Number(v);
@@ -27,7 +28,7 @@ const ActivityWidget: React.FC = () => {
   const { openOrderModal, openModifyModal, openOrderDetails } = useLayoutStore();
   const { addToast } = useToastStore();
 
-  const [tab, setTab] = useState<Tab>('orders');
+  const [tab, setTab] = useState<ActivityTab>('orders');
   const [orders, setOrders] = useState<any[]>([]);
   const [positions, setPositions] = useState<any[]>([]);
   const [holdings, setHoldings] = useState<any[]>([]);
@@ -320,7 +321,7 @@ const ActivityWidget: React.FC = () => {
   [holdings]);
 
   // ─── tab config ──────────────────────────────────────────────────────
-  const tabs: { id: Tab; label: string; icon: React.ReactNode; count: number }[] = [
+  const tabs: { id: ActivityTab; label: string; icon: React.ReactNode; count: number }[] = [
     { id: 'orders', label: 'Orders', icon: <ShoppingBag size={11} />, count: orders.length },
     { id: 'positions', label: 'Positions', icon: <TrendingUp size={11} />, count: positions.length },
     { id: 'holdings', label: 'Holdings', icon: <Wallet size={11} />, count: holdings.length },
@@ -330,46 +331,24 @@ const ActivityWidget: React.FC = () => {
   const activeColumns = tab === 'orders' ? orderColumns : tab === 'positions' ? positionColumns : holdingColumns;
   const isEmpty = activeData.length === 0;
 
-  const tabBtnStyle = (active: boolean): React.CSSProperties => ({
-    display: 'flex', alignItems: 'center', gap: 5,
-    padding: '0 12px', height: '100%',
-    background: 'none', border: 'none',
-    borderBottom: active ? `2px solid ${COLOR.text.primary}` : '2px solid transparent',
-    color: active ? COLOR.text.primary : COLOR.text.muted,
-    fontFamily: TYPE.family.mono,
-    fontSize: TYPE.size.xs,
-    fontWeight: active ? TYPE.weight.bold : TYPE.weight.medium,
-    cursor: 'pointer',
-    letterSpacing: '0.04em',
-    transition: 'color 0.1s',
-  });
-
   return (
     <WidgetShell>
-      {/* Tab bar */}
-      <div style={{ height: 36, display: 'flex', alignItems: 'stretch', borderBottom: BORDER.strong, flexShrink: 0, background: COLOR.bg.surface }}>
-        {tabs.map(t => (
-          <button key={t.id} style={tabBtnStyle(tab === t.id)} onClick={() => { setTab(t.id); setSortCol(null); }}>
-            {t.icon}
-            {t.label}
-            {t.count > 0 && (
-              <span style={{
-                background: tab === t.id ? COLOR.text.primary : COLOR.bg.subtle,
-                color: tab === t.id ? COLOR.bg.base : COLOR.text.muted,
-                borderRadius: 3, padding: '0 4px',
-                fontSize: '10px', fontWeight: 700, lineHeight: '16px',
-              }}>{t.count}</span>
-            )}
-          </button>
-        ))}
-        <div style={{ flex: 1 }} />
-        <button
-          onClick={fetchAll}
-          style={{ background: 'none', border: 'none', color: COLOR.text.muted, cursor: 'pointer', padding: '0 12px' }}
-          title="Refresh"
-        >
+      {/* Tab bar — a real Win95 property-page tab strip, switching between Orders/Positions/Holdings */}
+      <div style={{ display: 'flex', alignItems: 'center', borderBottom: BORDER.strong, flexShrink: 0, background: COLOR.bg.surface, paddingTop: 4 }}>
+        <Tabs value={tab} onChange={(v) => { setTab(v as ActivityTab); setSortCol(null); }} style={{ flex: 1 }}>
+          {tabs.map(t => (
+            <Tab key={t.id} value={t.id}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                {t.icon}
+                {t.label}
+                {t.count > 0 && <Badge label={String(t.count)} variant="muted" />}
+              </span>
+            </Tab>
+          ))}
+        </Tabs>
+        <Button variant="ghost" size="xs" onClick={fetchAll} title="Refresh" style={{ marginRight: 6 }}>
           <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
-        </button>
+        </Button>
       </div>
 
       {/* Content */}

@@ -1,6 +1,6 @@
 import React from 'react';
+import { Checkbox } from 'react95';
 import { COLOR, TYPE, LAYOUT, SPACE } from '../../ds/tokens';
-import { LayoutPanelTop, MonitorPlay } from 'lucide-react';
 import { Toolbar } from '../../ds/components/Toolbar';
 import { SegmentedControl } from '../../ds/components/SegmentedControl';
 import { Divider } from '../../ds/components/Divider';
@@ -16,22 +16,6 @@ interface VolSurfaceControlsProps {
   setIsSmooth: (v: boolean) => void;
   searchElement?: React.ReactNode;
 }
-
-const TOGGLE_STYLE = (active: boolean): React.CSSProperties => ({
-  height: '100%',
-  padding: `0 ${LAYOUT.cellPadH}`,
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: SPACE[1],
-  fontSize: TYPE.size.xs,
-  fontWeight: TYPE.weight.black,
-  fontFamily: TYPE.family.mono,
-  letterSpacing: TYPE.letterSpacing.caps,
-  background: active ? `${COLOR.semantic.info}15` : 'transparent',
-  color: active ? COLOR.semantic.info : COLOR.text.muted,
-  border: 'none',
-  cursor: 'pointer',
-});
 
 const OPTION_SIDES = [
   { label: 'CE', value: 'CE' },
@@ -82,15 +66,20 @@ export const VolSurfaceControls: React.FC<VolSurfaceControlsProps> = ({
 
         <Divider orientation="vertical" />
 
-        <button style={TOGGLE_STYLE(isWireframe)} onClick={() => setIsWireframe(!isWireframe)}>
-          <LayoutPanelTop size={12} />
-          WIRE
-        </button>
-
-        <button style={TOGGLE_STYLE(isSmooth)} onClick={() => setIsSmooth(!isSmooth)}>
-          <MonitorPlay size={12} />
-          SMOOTH
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[3], padding: `0 ${LAYOUT.cellPadH}` }}>
+          <Checkbox
+            label="WIRE"
+            checked={isWireframe}
+            onChange={(e) => setIsWireframe(e.target.checked)}
+            style={{ margin: 0 }}
+          />
+          <Checkbox
+            label="SMOOTH"
+            checked={isSmooth}
+            onChange={(e) => setIsSmooth(e.target.checked)}
+            style={{ margin: 0 }}
+          />
+        </div>
 
         {searchElement && (
           <>

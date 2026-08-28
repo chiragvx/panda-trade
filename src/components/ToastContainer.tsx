@@ -1,7 +1,9 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { create } from 'zustand';
-import { COLOR, TYPE, BORDER } from '../ds/tokens';
+import { Frame, Button } from 'react95';
+import { X } from 'lucide-react';
+import { COLOR, TYPE } from '../ds/tokens';
 import { humanizeLabel } from '../ds/textFormat';
 
 interface Toast {
@@ -46,7 +48,7 @@ export const ToastContainer: React.FC = () => {
         <div style={{
             position: 'fixed', bottom: '16px', right: '16px',
             zIndex: 2000, display: 'flex', flexDirection: 'column',
-            alignItems: 'flex-end', gap: '4px', pointerEvents: 'none',
+            alignItems: 'flex-end', gap: '6px', pointerEvents: 'none',
         }}>
             <AnimatePresence mode="popLayout">
                 {toasts.map((toast) => (
@@ -59,41 +61,28 @@ export const ToastContainer: React.FC = () => {
                         transition={{ duration: 0.12, ease: 'easeOut' }}
                         style={{ pointerEvents: 'auto', willChange: 'transform, opacity' }}
                     >
-                        <div style={{
+                        <Frame variant="window" shadow style={{
                             display: 'flex', alignItems: 'center', gap: '10px',
-                            padding: '6px 10px', minWidth: '280px',
-                            background: COLOR.bg.overlay,
-                            border: `1px solid ${TYPE_COLOR[toast.type]}`,
-                            borderLeft: `3px solid ${TYPE_COLOR[toast.type]}`,
+                            padding: '6px 10px', minWidth: '280px', boxSizing: 'border-box',
                         }}>
+                            <div style={{ alignSelf: 'stretch', width: '4px', flexShrink: 0, background: TYPE_COLOR[toast.type] }} />
                             <span style={{
-                                fontFamily: TYPE.family.mono, fontSize: TYPE.size.xs,
-                                color: TYPE_COLOR[toast.type], letterSpacing: TYPE.letterSpacing.caps,
-                                flexShrink: 0,
+                                fontSize: TYPE.size.xs, fontWeight: TYPE.weight.bold,
+                                color: TYPE_COLOR[toast.type], flexShrink: 0,
                             }}>
                                 [{humanizeLabel(TYPE_PREFIX[toast.type])}]
                             </span>
                             <span style={{
-                                flex: 1, fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm,
+                                flex: 1, fontSize: TYPE.size.sm,
                                 color: COLOR.text.primary, overflow: 'hidden',
                                 textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                             }}>
                                 {humanizeLabel(toast.message)}
                             </span>
-                            <button
-                                onClick={() => removeToast(toast.id)}
-                                style={{
-                                    background: 'none', border: 'none', cursor: 'pointer',
-                                    fontFamily: TYPE.family.mono, fontSize: TYPE.size.xs,
-                                    color: COLOR.text.muted, padding: '0 2px', flexShrink: 0,
-                                    transition: 'color 80ms linear',
-                                }}
-                                onMouseEnter={e => (e.currentTarget.style.color = COLOR.text.primary)}
-                                onMouseLeave={e => (e.currentTarget.style.color = COLOR.text.muted)}
-                            >
-                                ×
-                            </button>
-                        </div>
+                            <Button square size="sm" onClick={() => removeToast(toast.id)} title="Dismiss" aria-label="Dismiss notification">
+                                <X size={10} />
+                            </Button>
+                        </Frame>
                     </motion.div>
                 ))}
             </AnimatePresence>

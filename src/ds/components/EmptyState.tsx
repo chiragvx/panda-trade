@@ -9,15 +9,15 @@ interface EmptyStateProps {
   style?: React.CSSProperties;
 }
 
-export const EmptyState: React.FC<EmptyStateProps> = ({ 
-  icon, 
-  message, 
+export const EmptyState: React.FC<EmptyStateProps> = ({
+  icon,
+  message,
   subMessage,
   className,
   style
 }) => {
   return (
-    <div 
+    <div
       className={className}
       style={{
         flex: 1,
@@ -32,32 +32,29 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       }}
     >
       {icon && (
-        <div style={{ 
-          marginBottom: '16px', 
-          color: COLOR.text.muted, 
-          opacity: 0.3 
+        <div style={{
+          marginBottom: '16px',
+          color: COLOR.text.muted,
+          opacity: 0.3
         }}>
           {icon}
         </div>
       )}
-      <div style={{ 
-        fontSize: TYPE.size.xs, 
-        fontWeight: TYPE.weight.black, 
-        color: COLOR.text.muted, 
-         
-        letterSpacing: TYPE.letterSpacing.caps, 
-        fontFamily: TYPE.family.mono 
+      {/* Chrome text, not tabular data — inherits ms_sans_serif from <body>
+          instead of hardcoding a fontFamily (hard rule 4). */}
+      <div style={{
+        fontSize: TYPE.size.xs,
+        fontWeight: TYPE.weight.bold,
+        color: COLOR.text.primary,
       }}>
         {message}
       </div>
       {subMessage && (
-        <div style={{ 
-          marginTop: '8px', 
-          fontSize: TYPE.size.xs, 
-          color: COLOR.text.muted, 
-          fontStyle: 'italic', 
+        <div style={{
+          marginTop: '8px',
+          fontSize: TYPE.size.xs,
+          color: COLOR.text.muted,
           maxWidth: '280px',
-          fontFamily: TYPE.family.mono,
           opacity: 0.8
         }}>
           {subMessage}

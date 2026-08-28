@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChevronUp, ChevronDown } from 'lucide-react';
-import { COLOR, LAYOUT, TYPE, BORDER, ROW_HEIGHT } from '../tokens';
+import { TableHead, TableHeadCell, TableBody, TableRow, TableDataCell } from 'react95';
+import { COLOR, TYPE, BORDER, ROW_HEIGHT } from '../tokens';
 import { humanizeLabel } from '../textFormat';
 
 interface Column<T> {
@@ -31,9 +32,25 @@ interface DataTableProps<T> {
   style?: React.CSSProperties;
 }
 
-export const DataTable = <T extends Record<string, any>>({ 
-  data, 
-  columns, 
+/**
+ * DataTable — composes react95's Table primitives. TableHeadCell already
+ * carries the Win95 header-button bevel (raised edge + pressed state) and
+ * its own opaque `material` background; TableBody already paints the sunken
+ * white `canvas` field behind every row; TableRow already supplies the
+ * native list-hover swap (blue background / inverted text). None of that
+ * chrome is hand-rolled here — this file only adds layout (sizing, sticky
+ * positioning, grid divider lines) on top via style props.
+ *
+ * The outer <table> intentionally stays a plain element rather than
+ * react95's own <Table> wrapper: that wrapper bundles a purely decorative,
+ * non-scrolling bordered frame (it renders no overflow/scroll container of
+ * its own), which is incompatible with the sticky header/column behavior
+ * nearly every call site of this component relies on. Keeping our own
+ * scrolling container here preserves that behavior exactly.
+ */
+export const DataTable = <T extends Record<string, any>>({
+  data,
+  columns,
   onRowClick,
   onRowContextMenu,
   onRowMouseEnter,
@@ -50,116 +67,127 @@ export const DataTable = <T extends Record<string, any>>({
   style
 }: DataTableProps<T>) => {
   const [hoveredRow, setHoveredRow] = React.useState<number | null>(null);
-    
+
   return (
     <div className={className} style={{ width: '100%', overflow: 'auto', flex: 1, ...style }}>
       <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: 0, textAlign: 'left', minWidth: 'max-content' }}>
-        <thead style={{ position: stickyHeader ? 'sticky' : 'static', top: 0, zIndex: 20, background: COLOR.bg.surface }}>
-          <tr style={{ height: ROW_HEIGHT.header }}>
+        <TableHead style={{ position: stickyHeader ? 'sticky' : 'static', top: 0, zIndex: 20 }}>
+          <TableRow style={{ height: ROW_HEIGHT.header, lineHeight: ROW_HEIGHT.header }}>
             {columns.map((col, idx) => {
               const isActive = sortCol === col.key;
               const isStickyFirst = idx === 0 && stickyFirstColumn;
               const isStickyLast = idx === columns.length - 1 && stickyLastColumn;
               return (
-                <th
+                <TableHeadCell
                   key={col.key}
-                  onClick={() => col.sortable && onSort?.(col.key)}
+                  sort={col.sortable ? (isActive ? sortDir ?? null : null) : undefined}
+                  onClick={col.sortable ? () => onSort?.(col.key) : undefined}
+                  tabIndex={col.sortable ? 0 : undefined}
+                  onKeyDown={col.sortable ? (e: React.KeyboardEvent) => {
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSort?.(col.key); }
+                  } : undefined}
+                  aria-sort={col.sortable ? (isActive ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}
                   style={{
-                    padding: `0 ${LAYOUT.cellPadH}`,
                     fontSize: TYPE.size.xs,
                     fontWeight: TYPE.weight.bold,
                     color: isActive ? COLOR.text.primary : COLOR.text.muted,
-                    
                     letterSpacing: TYPE.letterSpacing.caps,
-                    fontFamily: TYPE.family.mono,
-                    borderRight: BORDER.standard,
-                    borderBottom: BORDER.strong,
                     cursor: col.sortable ? 'pointer' : 'default',
                     textAlign: col.align || 'left',
                     width: col.width,
                     minWidth: col.width,
-                    transition: 'all 0.1s linear',
                     userSelect: 'none',
                     position: (isStickyFirst || isStickyLast) ? 'sticky' : 'static',
                     left: isStickyFirst ? 0 : 'auto',
                     right: isStickyLast ? 0 : 'auto',
                     zIndex: (isStickyFirst || isStickyLast) ? 30 : 20,
-                    background: isStickyLast ? 'transparent' : COLOR.bg.surface
                   }}
-                  className={col.sortable ? "hover:bg-interactive-hover" : ""}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: col.align === 'right' ? 'flex-end' : col.align === 'center' ? 'center' : 'flex-start', gap: '4px' }}>
                     {col.align === 'right' && isActive && (sortDir === 'asc' ? <ChevronUp size={10} /> : <ChevronDown size={10} />)}
                     <span>{humanizeLabel(col.label)}</span>
                     {(col.align !== 'right' || !col.align) && isActive && (sortDir === 'asc' ? <ChevronUp size={10} /> : <ChevronDown size={10} />)}
                   </div>
-                </th>
+                </TableHeadCell>
               );
             })}
-          </tr>
-        </thead>
-        <tbody>
+          </TableRow>
+        </TableHead>
+        <TableBody>
           {data.map((item, rowIdx) => {
             const customStyle = getRowStyle?.(item, rowIdx);
+            const isHovered = hoveredRow === rowIdx;
             return (
-              <tr 
-                key={rowIdx} 
+              <TableRow
+                key={rowIdx}
                 onClick={() => onRowClick?.(item, rowIdx)}
+                onKeyDown={onRowClick ? (e: React.KeyboardEvent) => {
+                  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onRowClick(item, rowIdx); }
+                } : undefined}
+                tabIndex={onRowClick ? 0 : undefined}
+                role={onRowClick ? 'button' : undefined}
                 onMouseEnter={() => { setHoveredRow(rowIdx); onRowMouseEnter?.(item, rowIdx); }}
                 onMouseLeave={() => { setHoveredRow(null); onRowMouseLeave?.(item, rowIdx); }}
                 onContextMenu={(e) => onRowContextMenu?.(e, item, rowIdx)}
-                style={{ 
-                  height: ROW_HEIGHT[rowHeight], 
+                style={{
+                  height: ROW_HEIGHT[rowHeight],
+                  lineHeight: ROW_HEIGHT[rowHeight],
                   cursor: onRowClick ? 'pointer' : 'default',
-                  transition: 'background 60ms linear',
-                  background: hoveredRow === rowIdx ? 'rgba(255, 255, 255, 0.05)' : customStyle?.background || 'transparent',
-                  ...customStyle
+                  // A row with its own background (getRowStyle) needs an explicit
+                  // text color too: without one, react95's native `:hover`
+                  // background→blue swap would still fire (inline style only
+                  // pins `background`, not `color`) and flip text white on top
+                  // of what is usually a pale, near-transparent custom tint.
+                  color: customStyle?.background ? COLOR.text.primary : undefined,
+                  ...customStyle,
                 }}
               >
                 {columns.map((col, colIdx) => {
                   const isStickyFirst = colIdx === 0 && stickyFirstColumn;
                   const isStickyLast = colIdx === columns.length - 1 && stickyLastColumn;
-                  
-                  let cellBg = 'transparent';
-                  if (isStickyFirst) {
-                      cellBg = hoveredRow === rowIdx ? 'rgba(40, 40, 40, 1)' : (customStyle?.background as string) || COLOR.bg.base;
-                  } else if (isStickyLast) {
-                      cellBg = hoveredRow === rowIdx ? (customStyle?.background as string) || COLOR.bg.base : 'transparent';
-                  }
+                  const isSticky = isStickyFirst || isStickyLast;
+                  // Sticky columns need their own opaque background (TableDataCell
+                  // has none by default) purely so the same row's other columns
+                  // don't visually bleed through as the table pans horizontally
+                  // underneath them. Mirror whatever the row itself is currently
+                  // showing — an explicit getRowStyle background wins (and persists
+                  // through hover, same as the row), otherwise fall back to the
+                  // react95 hover blue or the plain canvas white TableBody already
+                  // paints everywhere else. Text color is left alone here — it
+                  // inherits from the row (see above) so it stays correct in both
+                  // states without duplicating that logic per cell.
+                  const stickyBg = (customStyle?.background as string | undefined)
+                    ?? (isHovered ? COLOR.interactive.selected : COLOR.bg.canvas);
 
                   return (
-                    <td 
+                    <TableDataCell
                       key={col.key}
-                      style={{ 
-                        padding: isStickyLast ? '0' : '0 12px', 
+                      style={{
                         fontSize: TYPE.size.sm,
                         fontFamily: TYPE.family.mono,
                         fontWeight: TYPE.weight.medium,
-                        color: COLOR.text.primary,
                         textAlign: col.align || 'left',
                         borderRight: isStickyLast ? 'none' : BORDER.standard,
                         borderBottom: customStyle?.borderBottom || BORDER.standard,
                         borderTop: customStyle?.borderTop || 'none',
                         width: col.width,
                         minWidth: col.width,
-                        position: (isStickyFirst || isStickyLast) ? 'sticky' : 'static',
+                        position: isSticky ? 'sticky' : 'static',
                         left: isStickyFirst ? 0 : 'auto',
                         right: isStickyLast ? 1 : 'auto',
-                        zIndex: (isStickyFirst || isStickyLast) ? 10 : 1,
-                        backgroundColor: cellBg,
-                        pointerEvents: isStickyLast && hoveredRow !== rowIdx ? 'none' : 'auto'
+                        zIndex: isSticky ? 10 : 1,
+                        background: isSticky ? stickyBg : 'transparent',
                       }}
                     >
                       {col.render ? col.render(item[col.key], item, rowIdx) : item[col.key]}
-                    </td>
+                    </TableDataCell>
                   );
                 })}
-              </tr>
+              </TableRow>
             );
           })}
-        </tbody>
+        </TableBody>
       </table>
     </div>
   );
 };
-

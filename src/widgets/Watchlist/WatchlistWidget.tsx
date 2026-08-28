@@ -14,7 +14,9 @@ import {
   Change,
   Button,
   DataTable,
-  HoverActions
+  HoverActions,
+  ActionWrapper,
+  WidgetShell
 } from '../../ds';
 import { motion, AnimatePresence } from 'framer-motion';
 import { buildSymbolFromFeed, getDisplayTicker } from '../../utils/liveSymbols';
@@ -223,9 +225,9 @@ export const WatchlistWidget: React.FC = () => {
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: COLOR.bg.base, overflow: 'hidden' }}>
+    <WidgetShell>
       {/* Watchlist Tabs */}
-      <div style={{ display: 'flex', alignItems: 'stretch', height: '32px', borderBottom: BORDER.standard, background: COLOR.bg.base, overflowX: 'auto' }} className="no-scrollbar">
+      <div style={{ display: 'flex', alignItems: 'stretch', height: '32px', borderBottom: BORDER.standard, background: COLOR.bg.tabbar, overflowX: 'auto' }} className="no-scrollbar">
         {watchlists.map(w => (
           <div 
             key={w.id} 
@@ -247,12 +249,12 @@ export const WatchlistWidget: React.FC = () => {
                 onChange={e => setEditValue(e.target.value)}
                 onBlur={() => { renameWatchlist(w.id, editValue); setEditingId(null); }}
                 onKeyDown={e => { if (e.key === 'Enter') { renameWatchlist(w.id, editValue); setEditingId(null); } }}
-                style={{ background: COLOR.bg.base, border: 'none', color: COLOR.text.primary, fontSize: TYPE.size.xs, width: '80px', outline: 'none', fontFamily: TYPE.family.mono }}
+                style={{ background: COLOR.bg.surface, border: 'none', color: COLOR.text.primary, fontSize: TYPE.size.xs, width: '80px', outline: 'none', fontFamily: TYPE.family.mono }}
               />
             ) : (
-              <Text 
-                size="xs" 
-                weight="bold" 
+              <Text
+                size="xs"
+                weight="bold"
                 color={activeWatchlistId === w.id ? 'primary' : 'muted'}
                 style={{ letterSpacing: '0.1em' }}
               >
@@ -260,16 +262,24 @@ export const WatchlistWidget: React.FC = () => {
               </Text>
             )}
             {watchlists.length > 1 && activeWatchlistId === w.id && !editingId && (
-                <X size={10} color={COLOR.text.muted} onClick={(e) => { e.stopPropagation(); deleteWatchlist(w.id); }} className="hover:text-red-500" />
+                <span
+                  onClick={(e) => { e.stopPropagation(); deleteWatchlist(w.id); }}
+                  onMouseEnter={(e) => { e.currentTarget.style.color = COLOR.semantic.down; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.color = COLOR.text.muted; }}
+                  style={{ display: 'inline-flex', color: COLOR.text.muted, cursor: 'pointer' }}
+                >
+                  <X size={10} />
+                </span>
             )}
           </div>
         ))}
-        <button 
+        <ActionWrapper
           onClick={() => createWatchlist(`Watchlist ${watchlists.length + 1}`)}
-          style={{ padding: 0, background: 'transparent', border: 'none', color: COLOR.text.muted, cursor: 'pointer' }}
+          title="New watchlist"
+          style={{ alignSelf: 'center', margin: '0 4px' }}
         >
           <Plus size={14} />
-        </button>
+        </ActionWrapper>
       </div>
 
       {/* Search Bar — uses shared WidgetSymbolSearch for consistent dropdown */}
@@ -293,6 +303,6 @@ export const WatchlistWidget: React.FC = () => {
             stickyLastColumn
         />
       </div>
-    </div>
+    </WidgetShell>
   );
 };

@@ -6,6 +6,8 @@ import { DisclaimerModal } from './components/DisclaimerModal';
 import { ToastContainer } from './components/ToastContainer';
 import { CommandPalette } from './components/CommandPalette/CommandPalette';
 import { ContextMenu } from './ds/components/ContextMenu';
+import { DisplayPropertiesModal } from './components/DisplayPropertiesModal';
+import { ConditionalOrderModal } from './components/OrderEntry/ConditionalOrderModal';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Routes, Route, useNavigate } from 'react-router-dom';
 import UpstoxCallback from './components/UpstoxCallback';
@@ -20,7 +22,8 @@ import { DVDEasterEgg } from './components/EasterEgg/DVDVideo';
 import { ShieldAlert, X } from 'lucide-react';
 import { TYPE, COLOR } from './ds/tokens';
 import { humanizeLabel } from './ds/textFormat';
-import { ActionWrapper, Button, Text } from './ds';
+import { ActionWrapper, Text } from './ds';
+import { Frame, Button as R95Button } from 'react95';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CASUAL_LAYOUT } from './constants/layouts';
 import { ApiPage } from './layout/ApiPage';
@@ -77,26 +80,24 @@ const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
             top: '100px',
             right: '24px',
             zIndex: 10002,
-            background: COLOR.bg.overlay,
-            border: `1px solid ${COLOR.semantic.down}`,
-            padding: '12px 20px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
             pointerEvents: 'none',
           }}
         >
-          <div style={{ width: '8px', height: '8px', background: COLOR.semantic.down }} />
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <Text size="xs" weight="bold" color="primary">{humanizeLabel('TERMINAL_UNSTABLE')}</Text>
-            <Text size="xs" weight="bold" color="down">Network disconnected. Re-syncing gateway...</Text>
-          </div>
-          <ActionWrapper
-            onClick={() => setDismissedNetworkMsg(true)}
-            style={{ marginLeft: '8px', pointerEvents: 'auto' }}
-          >
-            <X size={12} />
-          </ActionWrapper>
+          <Frame variant="window" shadow style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 20px' }}>
+            <div style={{ width: '8px', height: '8px', background: COLOR.semantic.down, flexShrink: 0 }} />
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <Text size="xs" weight="bold" color="primary">{humanizeLabel('TERMINAL_UNSTABLE')}</Text>
+              <Text size="xs" weight="bold" color="down">Network disconnected. Re-syncing gateway...</Text>
+            </div>
+            <ActionWrapper
+              onClick={() => setDismissedNetworkMsg(true)}
+              style={{ marginLeft: '8px', pointerEvents: 'auto' }}
+              title="Dismiss"
+              aria-label="Dismiss network warning"
+            >
+              <X size={12} />
+            </ActionWrapper>
+          </Frame>
         </motion.div>
       )}
       {apiFailures.map((apiName, idx) => (
@@ -110,65 +111,64 @@ const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
             top: `${160 + idx * 56}px`,
             right: '24px',
             zIndex: 10002,
-            background: COLOR.bg.overlay,
-            border: `1px solid ${COLOR.semantic.down}`,
-            borderLeftWidth: '4px',
-            padding: '10px 16px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
             pointerEvents: 'none',
           }}
         >
-          <ShieldAlert size={16} color={COLOR.semantic.down} />
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <Text size="xs" weight="bold" color="down">[{humanizeLabel('API_FAIL')}]</Text>
-            <Text size="xs" weight="bold" color="primary">{humanizeLabel(apiName)}</Text>
-          </div>
-          <ActionWrapper
-            onClick={() => setDismissedApis((v) => [...v, apiName])}
-            style={{ marginLeft: '8px', pointerEvents: 'auto' }}
-          >
-            <X size={12} />
-          </ActionWrapper>
+          <Frame variant="window" shadow style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 16px' }}>
+            <div style={{ alignSelf: 'stretch', width: '4px', flexShrink: 0, background: COLOR.semantic.down }} />
+            <ShieldAlert size={16} color={COLOR.semantic.down} />
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <Text size="xs" weight="bold" color="down">[{humanizeLabel('API_FAIL')}]</Text>
+              <Text size="xs" weight="bold" color="primary">{humanizeLabel(apiName)}</Text>
+            </div>
+            <ActionWrapper
+              onClick={() => setDismissedApis((v) => [...v, apiName])}
+              style={{ marginLeft: '8px', pointerEvents: 'auto' }}
+              title="Dismiss"
+              aria-label={`Dismiss ${apiName} connection warning`}
+            >
+              <X size={12} />
+            </ActionWrapper>
+          </Frame>
         </motion.div>
       ))}
     </AnimatePresence>
 
-    {status !== 'connected' && (
-      <div
-        style={{
-          width: '100%',
-          height: '24px',
-          background: (!apiKey || !apiSecret) ? '#FF7722' : COLOR.semantic.down,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '12px',
-          zIndex: 10001,
-          position: 'relative',
-        }}
-      >
-        <ShieldAlert size={14} color={COLOR.text.inverse} />
-        <span style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black, color: COLOR.text.inverse, letterSpacing: TYPE.letterSpacing.caps, fontFamily: TYPE.family.mono }}>
-          {(!apiKey || !apiSecret)
-            ? `${humanizeLabel('BROKER_SETUP_REQUIRED: API_KEYS_MISSING')} • ${humanizeLabel('INACTIVE')}`
-            : `${humanizeLabel('SESSION_EXPIRED: HANDSHAKE_INVALID')} • ${humanizeLabel('RECONNECT_REQUIRED')}`}
-        </span>
-        <Button
-          variant="ghost"
-          size="xs"
-          onClick={() => navigate('/api')}
-          style={{
-            background: COLOR.text.inverse,
-            color: (!apiKey || !apiSecret) ? '#FF7722' : COLOR.semantic.down,
-            border: 'none',
-          }}
-        >
-          {(!apiKey || !apiSecret) ? 'Configure API' : 'Reconnect'}
-        </Button>
-      </div>
-    )}
+    {status !== 'connected' && (() => {
+      const missingKeys = !apiKey || !apiSecret;
+      const statusColor = missingKeys ? COLOR.semantic.warning : COLOR.semantic.down;
+      return (
+        // A broker-disconnected banner needs to read as urgent even though the Frame's
+        // own chrome can't be recolored (hard rule 2). A plain colored stripe alongside
+        // the unmodified Frame — same technique ToastContainer uses for severity —
+        // carries that urgency without touching react95's own bevel/background.
+        <div style={{ width: '100%', zIndex: 10001, position: 'relative' }}>
+          <div style={{ height: '4px', background: statusColor }} />
+          <Frame
+            variant="status"
+            style={{
+              width: '100%',
+              height: '24px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '12px',
+              boxSizing: 'border-box',
+            }}
+          >
+            <ShieldAlert size={14} color={statusColor} />
+            <span style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black, color: statusColor, letterSpacing: TYPE.letterSpacing.caps }}>
+              {missingKeys
+                ? `${humanizeLabel('BROKER_SETUP_REQUIRED: API_KEYS_MISSING')} • ${humanizeLabel('INACTIVE')}`
+                : `${humanizeLabel('SESSION_EXPIRED: HANDSHAKE_INVALID')} • ${humanizeLabel('RECONNECT_REQUIRED')}`}
+            </span>
+            <R95Button size="sm" onClick={() => navigate('/api')}>
+              {missingKeys ? 'Configure API' : 'Reconnect'}
+            </R95Button>
+          </Frame>
+        </div>
+      );
+    })()}
 
     <TopBar model={model} />
 
@@ -180,6 +180,8 @@ const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
     <ContextMenu />
     <ToastContainer />
     <CommandPalette />
+    <DisplayPropertiesModal />
+    <ConditionalOrderModal />
 
     {isIdle && <DVDEasterEgg />}
     <div className="fixed top-0 left-0 w-full h-[1px] bg-border z-[10000] pointer-events-none opacity-20" />

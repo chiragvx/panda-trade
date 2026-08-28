@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { Package, Shield, Layers, FileText, Bell, Maximize2, Minimize2, MoreHorizontal, ChevronUp, ChevronDown } from 'lucide-react';
+import { Package, Shield, Layers, Bell, Maximize2, ChevronUp, ChevronDown } from 'lucide-react';
+import { Tabs, Tab, TabBody, Frame, Button, Counter } from 'react95';
+import { COLOR, TYPE, SPACE, BORDER } from '../../ds';
 
 const PieChartIcon: React.FC<{ size: number }> = ({ size }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
@@ -12,63 +14,88 @@ const TABS = [
   { name: 'Notifications', icon: <Bell size={14} />, count: 0 },
 ];
 
-
 export const PositionsPanel: React.FC = () => {
   const [activeTab, setActiveTab] = useState('Positions');
   const [isExpanded, setIsExpanded] = useState(true);
 
   return (
-    <div className={`flex flex-col bg-bg-base border-t border-border transition-all duration-300 ease-in-out select-none ${isExpanded ? 'h-48' : 'h-10'}`}>
-      <div className="h-10 px-4 flex items-center justify-between border-b border-border/50 shrink-0 bg-bg-elevated transition-colors">
-        <div className="flex items-center space-x-1 h-full">
+    <div
+      className="select-none transition-all duration-300 ease-in-out"
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: isExpanded ? '12rem' : '2.5rem',
+        overflow: 'hidden',
+        flexShrink: 0,
+        background: COLOR.bg.surface,
+        borderTop: BORDER.standard,
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'flex-end',
+          justifyContent: 'space-between',
+          gap: SPACE[3],
+          padding: `${SPACE[1]} ${SPACE[2]} 0`,
+          flexShrink: 0,
+        }}
+      >
+        <Tabs
+          value={activeTab}
+          onChange={(value: string) => { setActiveTab(value); setIsExpanded(true); }}
+        >
           {TABS.map(tab => (
-            <button
-              key={tab.name}
-              onClick={() => { setActiveTab(tab.name); setIsExpanded(true); }}
-              className={`flex items-center space-x-2 px-4 h-full text-[11px] font-bold transition-all relative group ${activeTab === tab.name && isExpanded ? 'text-accent-info' : 'text-text-secondary hover:text-text-primary hover:bg-bg-elevated/40'}`}
-            >
-              {tab.icon}
-              <span className="uppercase tracking-widest">{tab.name}</span>
-              {tab.count > 0 && (
-                <span className={`px-1 rounded-sm text-[9px] font-black ${activeTab === tab.name ? 'bg-accent-info text-text-inverse' : 'bg-bg-elevated text-text-muted'}`}>
-                  {tab.count}
-                </span>
-              )}
-              {activeTab === tab.name && isExpanded && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-accent-info shadow-[0_0_10px_rgba(255,122,26,0.5)]" />}
-            </button>
+            <Tab key={tab.name} value={tab.name}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: SPACE[1] }}>
+                {tab.icon}
+                <span>{tab.name}</span>
+                {tab.count > 0 && <Counter value={tab.count} minLength={1} size="sm" />}
+              </span>
+            </Tab>
           ))}
-        </div>
-        <div className="flex items-center space-x-4">
-           <div className="hidden sm:flex items-center space-x-4 border-r border-border pr-4 h-5">
-              <div className="flex items-center space-x-1.5">
-                 <span className="text-[10px] text-text-muted font-bold uppercase tracking-widest leading-none">Total P&L</span>
-                 <span className="text-[11px] font-mono font-black text-accent-green leading-none">₹0.00</span>
-              </div>
-           </div>
-           <div className="flex items-center space-x-2 h-full py-1.5">
-              <button 
-                onClick={() => setIsExpanded(!isExpanded)}
-                className="p-1 px-1.5 text-text-secondary hover:text-text-primary hover:bg-bg-elevated rounded transition-colors"
-                title={isExpanded ? 'Collapse' : 'Expand'}
-              >
-                {isExpanded ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
-              </button>
-              <button className="p-1 px-1.5 text-text-secondary hover:text-text-primary hover:bg-bg-elevated rounded transition-colors hidden md:block">
-                 <Maximize2 size={16} />
-              </button>
-           </div>
+        </Tabs>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[2], paddingBottom: SPACE[1] }}>
+          <Frame
+            variant="status"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: SPACE[1],
+              height: '1.5rem',
+              padding: `0 ${SPACE[2]}`,
+            }}
+          >
+            <span style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.bold, color: COLOR.text.muted, whiteSpace: 'nowrap' }}>
+              Total P&amp;L
+            </span>
+            <span style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.bold, color: COLOR.text.primary, fontFamily: TYPE.family.mono }}>
+              ₹0.00
+            </span>
+          </Frame>
+          <Button square size="sm" onClick={() => setIsExpanded(v => !v)} title={isExpanded ? 'Collapse' : 'Expand'}>
+            {isExpanded ? <ChevronDown size={12} /> : <ChevronUp size={12} />}
+          </Button>
+          <Button square size="sm" title="Maximize">
+            <Maximize2 size={12} />
+          </Button>
         </div>
       </div>
 
-      <div className={`flex-1 overflow-hidden transition-opacity duration-300 ${isExpanded ? 'opacity-100' : 'opacity-0'}`}>
-        <div className="h-full flex flex-col items-center justify-center p-8 text-center">
-           <div className="w-16 h-16 rounded-full bg-bg-elevated flex items-center justify-center text-text-muted/20 border-2 border-dashed border-border mb-4 opacity-50 shrink-0">
-              <Layers size={32} />
-           </div>
-           <h3 className="text-[11px] font-black text-text-muted uppercase tracking-[0.2em] mb-1">No Active {activeTab}</h3>
-           <p className="text-[10px] text-text-muted font-bold tracking-wide italic max-w-xs">Your portfolio strategy is currently in equilibrium. Initiate orders from the watchlist or charts to see data here.</p>
-        </div>
-      </div>
+      {isExpanded && (
+        <TabBody style={{ flex: 1, minHeight: 0, display: 'flex', overflow: 'hidden' }}>
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: SPACE[2] }}>
+            <Layers size={32} color={COLOR.text.muted} style={{ opacity: 0.5 }} />
+            <div style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.bold, color: COLOR.text.muted, letterSpacing: TYPE.letterSpacing.caps }}>
+              No Active {activeTab}
+            </div>
+            <div style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontStyle: 'italic', maxWidth: '20rem' }}>
+              Your portfolio strategy is currently in equilibrium. Initiate orders from the watchlist or charts to see data here.
+            </div>
+          </div>
+        </TabBody>
+      )}
     </div>
   );
 };

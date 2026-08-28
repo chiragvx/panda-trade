@@ -1,22 +1,51 @@
 import React, { useState, useRef, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { BORDER, COLOR, MOTION, SPACE, TYPE, Z } from '../tokens';
+import { Tooltip as R95Tooltip, Frame } from 'react95';
+import { SPACE, TYPE, Z } from '../tokens';
 import { humanizeLabel } from '../textFormat';
 
 interface TooltipProps {
   children: React.ReactNode;
-  content: string;
+  // react95's own Tooltip only accepts a plain string (`text`). Widened from
+  // `string` to `React.ReactNode` here defensively — string content routes
+  // through the real react95 Tooltip, anything else falls back to a small
+  // portal-rendered popup below instead of crashing.
+  content: React.ReactNode;
   position?: 'top' | 'bottom' | 'left' | 'right';
   delay?: number;
 }
 
-export const Tooltip: React.FC<TooltipProps> = ({ 
-  children, 
-  content, 
+export const Tooltip: React.FC<TooltipProps> = ({
+  children,
+  content,
   position = 'bottom',
-  delay = 0.12
+  delay = 0.12,
 }) => {
+  if (typeof content === 'string') {
+    return (
+      <R95Tooltip text={humanizeLabel(content)} position={position} enterDelay={delay * 1000}>
+        {children}
+      </R95Tooltip>
+    );
+  }
+
+  return (
+    <RichTooltip content={content} position={position} delay={delay}>
+      {children}
+    </RichTooltip>
+  );
+};
+
+// Fallback for non-string content that react95's Tooltip cannot render. Same
+// viewport-clamped portal positioning as before, but the popup chrome is a
+// react95 Frame (sunken "field" well) instead of a hand-rolled border/box.
+const RichTooltip: React.FC<{
+  children: React.ReactNode;
+  content: React.ReactNode;
+  position: 'top' | 'bottom' | 'left' | 'right';
+  delay: number;
+}> = ({ children, content, position, delay }) => {
   const [isVisible, setIsVisible] = useState(false);
   const [coords, setCoords] = useState({ top: 0, left: 0 });
   const containerRef = useRef<HTMLDivElement>(null);
@@ -31,8 +60,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
 
     const margin = 8;
     let t = 0, l = 0;
-    
-    // Initial placement based on position prop
+
     if (position === 'bottom') {
       t = rect.bottom + scrollY + margin;
       l = rect.left + scrollX + rect.width / 2;
@@ -52,29 +80,27 @@ export const Tooltip: React.FC<TooltipProps> = ({
 
   useLayoutEffect(() => {
     if (isVisible && tooltipRef.current) {
-        const tooltipRect = tooltipRef.current.getBoundingClientRect();
-        const viewportW = window.innerWidth;
-        const viewportH = window.innerHeight;
-        
-        let newTop = coords.top;
-        let newLeft = coords.left;
+      const tooltipRect = tooltipRef.current.getBoundingClientRect();
+      const viewportW = window.innerWidth;
+      const viewportH = window.innerHeight;
 
-        // Apply translations logic to initial coords to get real initial rect
-        if (position === 'top' || position === 'bottom') {
-            newLeft -= tooltipRect.width / 2;
-            if (position === 'top') newTop -= tooltipRect.height;
-        } else {
-            newTop -= tooltipRect.height / 2;
-            if (position === 'left') newLeft -= tooltipRect.width;
-        }
+      let newTop = coords.top;
+      let newLeft = coords.left;
 
-        // Clamp to viewport
-        const buffer = 10;
-        newLeft = Math.max(buffer, Math.min(viewportW - tooltipRect.width - buffer, newLeft));
-        newTop = Math.max(buffer, Math.min(viewportH - tooltipRect.height - buffer, newTop));
+      if (position === 'top' || position === 'bottom') {
+        newLeft -= tooltipRect.width / 2;
+        if (position === 'top') newTop -= tooltipRect.height;
+      } else {
+        newTop -= tooltipRect.height / 2;
+        if (position === 'left') newLeft -= tooltipRect.width;
+      }
 
-        tooltipRef.current.style.top = `${newTop}px`;
-        tooltipRef.current.style.left = `${newLeft}px`;
+      const buffer = 10;
+      newLeft = Math.max(buffer, Math.min(viewportW - tooltipRect.width - buffer, newLeft));
+      newTop = Math.max(buffer, Math.min(viewportH - tooltipRect.height - buffer, newTop));
+
+      tooltipRef.current.style.top = `${newTop}px`;
+      tooltipRef.current.style.left = `${newLeft}px`;
     }
   }, [isVisible, coords]);
 
@@ -89,7 +115,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
   };
 
   return (
-    <div 
+    <div
       ref={containerRef}
       style={{ display: 'inline-flex' }}
       onMouseEnter={show}
@@ -106,27 +132,23 @@ export const Tooltip: React.FC<TooltipProps> = ({
               exit={{ opacity: 0, y: -2 }}
               transition={{ duration: 0.12, ease: 'linear' }}
               style={{
-                position: 'fixed', // Fixed is better for viewport-relative clamping
-                top: -9999, // Initially hidden while measuring
+                position: 'fixed',
+                top: -9999,
                 left: -9999,
                 zIndex: Z.tooltip,
-                background: COLOR.bg.overlay,
-                border: BORDER.standard,
-                padding: `${SPACE[1]} ${SPACE[2]}`,
-                borderRadius: '0',
                 pointerEvents: 'none',
-                whiteSpace: 'nowrap',
               }}
             >
-              <span style={{ 
-                fontSize: TYPE.size.xs, 
-                color: COLOR.text.secondary, 
-                fontWeight: TYPE.weight.bold,
-                fontFamily: TYPE.family.mono,
-                pointerEvents: 'none'
-              }}>
-                {humanizeLabel(content)}
-              </span>
+              <Frame
+                variant="field"
+                style={{
+                  padding: `${SPACE[1]} ${SPACE[2]}`,
+                  whiteSpace: 'nowrap',
+                  fontSize: TYPE.size.xs,
+                }}
+              >
+                {content}
+              </Frame>
             </motion.div>
           )}
         </AnimatePresence>,

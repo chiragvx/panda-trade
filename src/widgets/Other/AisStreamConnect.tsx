@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useSettingsStore } from '../../store/useSettingsStore';
-import { Key, Anchor, ShieldCheck } from 'lucide-react';
-import { COLOR, TYPE, BORDER, SPACE } from '../../ds/tokens';
+import { Key, Anchor } from 'lucide-react';
+import { GroupBox } from 'react95';
+import { COLOR, SPACE, Text, Input, Button, StatusBanner } from '../../ds';
 
 export const AisStreamConnect: React.FC = () => {
     const { aisStreamApiKey, setAisStreamApiKey, addConnection } = useSettingsStore();
@@ -15,76 +16,39 @@ export const AisStreamConnect: React.FC = () => {
         setTimeout(() => setIsSaving(false), 800);
     };
 
-    const inputStyle: React.CSSProperties = {
-        width: '100%',
-        background: COLOR.bg.surface,
-        border: BORDER.standard,
-        padding: '8px 10px',
-        fontSize: TYPE.size.md,
-        fontFamily: TYPE.family.mono,
-        color: COLOR.text.primary,
-        outline: 'none',
-        borderRadius: 0,
-    };
-
-    const labelStyle: React.CSSProperties = {
-        fontSize: TYPE.size.xs,
-        fontWeight: TYPE.weight.bold,
-        color: COLOR.text.secondary,
-        
-        letterSpacing: TYPE.letterSpacing.caps,
-        display: 'flex',
-        alignItems: 'center',
-        gap: '6px',
-        marginBottom: '6px',
-    };
-
     return (
-        <div style={{ padding: SPACE[2], display: 'flex', flexDirection: 'column', gap: SPACE[4] }}>
+        <div style={{ padding: SPACE[4], display: 'flex', flexDirection: 'column', gap: SPACE[4] }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <Anchor size={20} color={COLOR.semantic.info} />
                 <div>
-                   <h3 style={{ fontSize: TYPE.size.md, fontWeight: TYPE.weight.black, color: COLOR.text.primary, margin: 0, letterSpacing: TYPE.letterSpacing.caps }}>AISSTREAM_PROTOCOL</h3>
-                   <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.bold, letterSpacing: TYPE.letterSpacing.tight }}>Required for life-stream Marine tracking data.</span>
+                    <Text as="h3" variant="heading" size="md" block>AISSTREAM_PROTOCOL</Text>
+                    <Text size="xs" color="muted" weight="bold" family="sans" block>Required for live-stream marine tracking data.</Text>
                 </div>
             </div>
 
-            <div style={{ borderTop: BORDER.standard, paddingTop: SPACE[4] }}>
-                <label style={labelStyle}><Key size={12} /> AISSTREAM API KEY</label>
+            <GroupBox
+                label={
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                        <Key size={12} /> AISStream API Key
+                    </span>
+                }
+            >
                 <div style={{ display: 'flex', gap: '8px' }}>
-                    <input 
-                        type="password" 
+                    <Input
+                        type="password"
                         value={tempKey}
                         onChange={(e) => setTempKey(e.target.value)}
-                        style={inputStyle}
                         placeholder="Paste your API key here..."
+                        style={{ flex: 1 }}
                     />
-                    <button 
-                        onClick={handleSave}
-                        disabled={isSaving}
-                        style={{ 
-                            background: isSaving ? COLOR.bg.elevated : COLOR.semantic.info,
-                            border: 'none',
-                            color: COLOR.text.inverse,
-                            padding: '0 16px',
-                            fontSize: TYPE.size.xs,
-                            fontWeight: TYPE.weight.black,
-                            cursor: 'pointer',
-                            whiteSpace: 'nowrap',
-                            letterSpacing: TYPE.letterSpacing.caps,
-                            borderRadius: '2px'
-                        }}
-                    >
-                        {isSaving ? 'UPDATING...' : 'SAVE'}
-                    </button>
+                    <Button variant="primary" size="sm" onClick={handleSave} disabled={isSaving} loading={isSaving}>
+                        {isSaving ? 'Updating' : 'Save'}
+                    </Button>
                 </div>
-            </div>
+            </GroupBox>
 
             {aisStreamApiKey && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: TYPE.size.xs, color: COLOR.semantic.up, fontWeight: TYPE.weight.black, letterSpacing: TYPE.letterSpacing.caps }}>
-                    <ShieldCheck size={12} />
-                    <span>API_KEY_STORAGE_ACTIVE</span>
-                </div>
+                <StatusBanner variant="success" message="API_KEY_STORAGE_ACTIVE" />
             )}
         </div>
     );

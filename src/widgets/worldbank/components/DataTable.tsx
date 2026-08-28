@@ -1,7 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { WorldBankDataPoint } from '../../../services/worldBankApi';
-import { COLOR, TYPE, BORDER, SPACE, Text } from '../../../ds';
-import { ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react';
+import { DataTable as DsDataTable, Text } from '../../../ds';
 
 interface Props {
   data: WorldBankDataPoint[];
@@ -10,15 +9,25 @@ interface Props {
 type SortField = 'TIME_PERIOD' | 'OBS_VALUE' | 'REF_AREA';
 type SortOrder = 'asc' | 'desc';
 
+/**
+ * DataTable — this widget's own table, distinct from ds/components/DataTable.tsx.
+ * Its row shape (a flat array of {TIME_PERIOD, OBS_VALUE, REF_AREA}) and sort needs
+ * (single active column, toggling asc/desc) match the shared ds DataTable's
+ * columns/sortCol/sortDir/onSort API exactly, so this delegates to it directly
+ * rather than hand-rolling react95 Table primitives — the shared component already
+ * composes react95's Table/TableHead/TableHeadCell/TableBody/TableRow/TableDataCell
+ * with the correct Win95 bevel, sort-arrow header, and mono numeric cell font.
+ */
 export const DataTable: React.FC<Props> = ({ data }) => {
   const [sortField, setSortField] = useState<SortField>('TIME_PERIOD');
   const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
 
-  const handleSort = (field: SortField) => {
-    if (sortField === field) {
+  const handleSort = (field: string) => {
+    const nextField = field as SortField;
+    if (sortField === nextField) {
       setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
     } else {
-      setSortField(field);
+      setSortField(nextField);
       setSortOrder('desc');
     }
   };
@@ -41,45 +50,34 @@ export const DataTable: React.FC<Props> = ({ data }) => {
     });
   }, [data, sortField, sortOrder]);
 
-  const SortIcon = ({ field }: { field: SortField }) => {
-    if (sortField !== field) return <ArrowUpDown size={12} color={COLOR.text.muted} />;
-    return sortOrder === 'asc' ? <ArrowUp size={12} color={COLOR.semantic.info} /> : <ArrowDown size={12} color={COLOR.semantic.info} />;
-  };
+  if (sortedData.length === 0) {
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
+        <Text color="muted">No data available for selected filters.</Text>
+      </div>
+    );
+  }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
-      {/* Header */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 2fr', gap: SPACE[2], padding: '8px 12px', background: COLOR.bg.elevated, borderBottom: BORDER.standard, position: 'sticky', top: 0, zIndex: 1 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }} onClick={() => handleSort('TIME_PERIOD')}>
-          <Text size="xs" color="muted" weight="bold">YEAR</Text>
-          <SortIcon field="TIME_PERIOD" />
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }} onClick={() => handleSort('OBS_VALUE')}>
-          <Text size="xs" color="muted" weight="bold">VALUE</Text>
-          <SortIcon field="OBS_VALUE" />
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }} onClick={() => handleSort('REF_AREA')}>
-          <Text size="xs" color="muted" weight="bold">REGION (CODE)</Text>
-          <SortIcon field="REF_AREA" />
-        </div>
-      </div>
-
-      {/* Body */}
-      <div style={{ flex: 1, overflowY: 'auto' }} className="custom-scrollbar">
-        {sortedData.length === 0 ? (
-          <div style={{ padding: SPACE[6], textAlign: 'center' }}>
-            <Text color="muted">No data available for selected filters.</Text>
-          </div>
-        ) : (
-          sortedData.map((d, i) => (
-            <div key={`${d.TIME_PERIOD}-${i}`} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 2fr', gap: SPACE[2], padding: '8px 12px', borderBottom: BORDER.standard }} className="hover:bg-bg-elevated">
-              <Text family="mono" size="sm">{d.TIME_PERIOD}</Text>
-              <Text family="mono" size="sm" weight="bold">{Number(d.OBS_VALUE).toLocaleString(undefined, { maximumFractionDigits: 2 })}</Text>
-              <Text family="mono" size="sm" color="muted">{d.REF_AREA}</Text>
-            </div>
-          ))
-        )}
-      </div>
-    </div>
+    <DsDataTable
+      data={sortedData}
+      columns={[
+        { key: 'TIME_PERIOD', label: 'Year', width: 100, sortable: true },
+        {
+          key: 'OBS_VALUE',
+          label: 'Value',
+          width: 140,
+          align: 'right',
+          sortable: true,
+          render: (value: string) => Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 }),
+        },
+        { key: 'REF_AREA', label: 'Region', sortable: true },
+      ]}
+      sortCol={sortField}
+      sortDir={sortOrder}
+      onSort={handleSort}
+      rowHeight="default"
+      style={{ height: '100%' }}
+    />
   );
 };

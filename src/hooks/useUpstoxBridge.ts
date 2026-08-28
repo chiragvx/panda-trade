@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSelectionStore, useWatchlistStore } from '../store/useStore';
 import { useUpstoxStore } from '../store/useUpstoxStore';
+import { useLiveSubscriptionStore } from '../store/useLiveSubscriptionStore';
 import { upstoxApi } from '../services/upstoxApi';
 import { upstoxWebSocket } from '../services/upstoxWebSocket';
 import { upstoxSearch } from '../services/upstoxSearch';
@@ -43,6 +44,10 @@ export const useUpstoxBridge = () => {
 
   const watchlists = useWatchlistStore((s) => s.watchlists);
   const selectedInstrumentKey = useSelectionStore((s) => s.selectedSymbol?.instrument_key || '');
+  // Extra keys contributed by widgets whose visible rows aren't in any watchlist (e.g. the
+  // option chain's currently-loaded strikes) — see useLiveSubscriptionStore for why this can't
+  // just be a second upstoxWebSocket.subscribe() call from the widget itself.
+  const extraSubscriptionSources = useLiveSubscriptionStore((s) => s.sources);
 
   const refreshLockRef = useRef(false);
 
@@ -99,11 +104,16 @@ export const useUpstoxBridge = () => {
 
   const fullModeKeys = useMemo(() => uniqueKeys([selectedInstrumentKey]), [selectedInstrumentKey]);
 
+  const extraKeys = useMemo(
+    () => uniqueKeys(Object.values(extraSubscriptionSources).flat()),
+    [extraSubscriptionSources]
+  );
+
   const ltpcModeKeys = useMemo(() => {
-    const merged = uniqueKeys([...CORE_INDEX_KEYS, ...allWatchlistKeys, ...accountInstrumentKeys]);
+    const merged = uniqueKeys([...CORE_INDEX_KEYS, ...allWatchlistKeys, ...accountInstrumentKeys, ...extraKeys]);
     const fullSet = new Set(fullModeKeys);
     return merged.filter((key) => !fullSet.has(key));
-  }, [accountInstrumentKeys, fullModeKeys, allWatchlistKeys]);
+  }, [accountInstrumentKeys, fullModeKeys, allWatchlistKeys, extraKeys]);
 
   useEffect(() => {
     // Basic initialization if somehow wiped

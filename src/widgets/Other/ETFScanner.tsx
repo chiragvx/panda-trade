@@ -1,13 +1,16 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { TextInput, Frame, Hourglass } from 'react95';
 import { useUpstoxStore } from '../../store/useUpstoxStore';
 import { upstoxApi } from '../../services/upstoxApi';
 import { upstoxWebSocket } from '../../services/upstoxWebSocket';
-import { COLOR, TYPE, BORDER } from '../../ds/tokens';
+import { COLOR, TYPE } from '../../ds/tokens';
 import { WidgetShell } from '../../ds/components/WidgetShell';
-import { Search, Info, TrendingUp, BarChart3, Link2, Filter, Layers } from 'lucide-react';
+import { Search, Info, Link2, Layers } from 'lucide-react';
 import { DataTable } from '../../ds/components/DataTable';
 import { Price } from '../../ds/components/Price';
 import { Change } from '../../ds/components/Change';
+import { Text } from '../../ds/components/Text';
+import { SegmentedControl } from '../../ds/components/SegmentedControl';
 import { Tooltip } from '../../ds/components/Tooltip';
 import { useSelectionStore } from '../../store/useStore';
 
@@ -239,61 +242,37 @@ export const ETFScanner: React.FC = () => {
                 <div style={{ display: 'flex', alignItems: 'center', width: '100%', gap: '12px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <Layers size={14} color={COLOR.semantic.info} />
-                        <span style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black, color: COLOR.text.primary, letterSpacing: TYPE.letterSpacing.caps }}>ETF_SCANNER</span>
+                        <Text size="xs" weight="black" style={{ letterSpacing: TYPE.letterSpacing.caps }}>ETF_SCANNER</Text>
                     </div>
 
-                    <div style={{ display: 'flex', flex: 1, position: 'relative' }}>
-                        <div style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', zIndex: 5 }}>
-                            <Search size={12} color={COLOR.text.muted} />
-                        </div>
-                        <input 
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1 }}>
+                        <Search size={12} color={COLOR.text.muted} style={{ flexShrink: 0 }} />
+                        <TextInput
+                            fullWidth
                             placeholder="SEARCH_INDEX_FUNDS..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            style={{ 
-                                height: '28px',
-                                background: 'transparent',
-                                border: BORDER.standard,
-                                color: COLOR.text.primary,
-                                fontSize: '10px',
-                                fontWeight: TYPE.weight.bold,
-                                fontFamily: TYPE.family.mono,
-                                width: '100%',
-                                padding: '0 10px 0 28px',
-                                outline: 'none'
-                            }}
                         />
                     </div>
 
-                    <div style={{ display: 'flex', gap: '2px' }}>
-                        {(['all', 'gainers', 'losers'] as const).map(f => (
-                            <button
-                                key={f}
-                                onClick={() => setFilterType(f)}
-                                style={{
-                                    height: '28px',
-                                    padding: '0 10px',
-                                    fontSize: '9px',
-                                    fontWeight: TYPE.weight.black,
-                                    letterSpacing: TYPE.letterSpacing.caps,
-                                    background: filterType === f ? COLOR.bg.elevated : 'transparent',
-                                    border: BORDER.standard,
-                                    color: filterType === f ? COLOR.text.primary : COLOR.text.muted,
-                                    cursor: 'pointer',
-                                    transition: 'all 0.1s linear'
-                                }}
-                            >
-                                {f}
-                            </button>
-                        ))}
-                    </div>
+                    <SegmentedControl
+                        size="xs"
+                        value={filterType}
+                        onChange={(v) => setFilterType(v as 'all' | 'gainers' | 'losers')}
+                        options={[
+                            { label: 'all', value: 'all' },
+                            { label: 'gainers', value: 'gainers' },
+                            { label: 'losers', value: 'losers' },
+                        ]}
+                    />
                 </div>
             </WidgetShell.Toolbar>
 
             <div style={{ flex: 1, overflow: 'hidden', background: COLOR.bg.surface, display: 'flex', flexDirection: 'column' }}>
                 {isLoading ? (
-                    <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: COLOR.text.muted, fontSize: '10px', fontWeight: 'bold' }}>
-                        INITIALIZING_ETF_DATABASE...
+                    <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}>
+                        <Hourglass size={14} />
+                        <Text size="xs" color="muted" weight="bold">INITIALIZING_ETF_DATABASE...</Text>
                     </div>
                 ) : (
                     <DataTable 
@@ -311,15 +290,15 @@ export const ETFScanner: React.FC = () => {
                 )}
             </div>
 
-            <div style={{ padding: '8px 12px', borderTop: BORDER.standard, display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: COLOR.bg.elevated }}>
+            <Frame variant="status" style={{ padding: '8px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Info size={12} color={COLOR.text.muted} />
-                    <span style={{ fontSize: '10px', color: COLOR.text.muted, fontWeight: TYPE.weight.bold }}>
+                    <Text size="xs" color="muted" weight="bold">
                         FOUND {filteredData.length} ACTIVE LIQUID ASSETS
-                    </span>
+                    </Text>
                 </div>
-                <span style={{ fontSize: '9px', color: COLOR.text.muted, fontWeight: 'bold' }}>UPSTOX_V2_REALTIME</span>
-            </div>
+                <Text size="xs" color="muted" weight="bold">UPSTOX_V2_REALTIME</Text>
+            </Frame>
         </WidgetShell>
     );
 };

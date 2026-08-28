@@ -2,9 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useUpstoxStore } from '../store/useUpstoxStore';
 import { upstoxApi } from '../services/upstoxApi';
-import { ShieldCheck, ShieldAlert, Loader2, Lock, ArrowRight, ServerCrash, Globe, AlertCircle } from 'lucide-react';
+import { ShieldCheck, ServerCrash, AlertCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { COLOR, TYPE, SPACE, BORDER, Text } from '../ds';
+import { Window, WindowHeader, WindowContent, Button, Hourglass, Frame } from 'react95';
+import { COLOR, TYPE, SPACE } from '../ds';
 
 const UpstoxCallback: React.FC = () => {
     const location = useLocation();
@@ -30,21 +31,21 @@ const UpstoxCallback: React.FC = () => {
         try {
             // Smooth reveal
             await new Promise(r => setTimeout(r, 1000));
-            
+
             // CRITICAL: The redirect_uri must EXACTLY match the one sent to the authorize endpoint
             // and the one registered in the Upstox developer dashboard.
             const redirectUri = window.location.origin + window.location.pathname;
             setDebugInfo({ uri: redirectUri, port: window.location.port });
 
-            console.log('[Upstox] Handshake Protocol Initiated', { 
+            console.log('[Upstox] Handshake Protocol Initiated', {
                 uri: redirectUri,
                 hasKey: !!apiKey,
                 hasSecret: !!apiSecret,
-                codeLength: code?.length 
+                codeLength: code?.length
             });
 
             const data = await upstoxApi.exchangeCodeForToken(code, apiKey, apiSecret, redirectUri);
-            
+
             if (data.access_token) {
                 setToken(data.access_token, Number(data.expires_in || 86400));
                 setStatus('success');
@@ -55,93 +56,124 @@ const UpstoxCallback: React.FC = () => {
         } catch (err: any) {
             console.error('[Upstox] HANDSHAKE_FAULT:', err.response?.data || err.message);
             setStatus('error');
-            
+
             const rawError = err.response?.data?.errors?.[0]?.message || err.response?.data?.message || err.message;
-            setErrorMsg(rawError === 'invalid_grant' ? 'INVALID_OR_EXPIRED_CODE: The authorization code has already been used or has expired.' : rawError);
+            setErrorMsg(rawError === 'invalid_grant' ? 'Invalid or expired code: this authorization code has already been used or has expired.' : rawError);
         }
     };
 
     return (
-        <div 
-            className="h-screen w-screen flex items-center justify-center p-6 relative overflow-hidden"
-            style={{ background: `radial-gradient(circle at center, #0B0B0C 0%, #000000 100%)` }}
+        <div
+            style={{
+                height: '100vh',
+                width: '100vw',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: SPACE[6],
+                background: COLOR.bg.base,
+            }}
         >
-            <div className="absolute inset-0 opacity-10 pointer-events-none">
-                <div className="absolute top-0 left-0 w-full h-full" style={{ backgroundImage: `linear-gradient(${COLOR.bg.border} 1px, transparent 1px), linear-gradient(90deg, ${COLOR.bg.border} 1px, transparent 1px)`, backgroundSize: '40px 40px' }} />
-            </div>
-
-            <motion.div 
-                initial={{ opacity: 0, y: 20 }}
+            <motion.div
+                initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="max-w-md w-full relative z-10"
+                style={{ width: '100%', maxWidth: '26rem' }}
             >
-                <div 
-                    className="p-10 rounded-2xl border border-white/5 backdrop-blur-xl shadow-2xl flex flex-col items-center text-center space-y-8"
-                    style={{ background: 'rgba(10, 10, 12, 0.9)' }}
-                >
-                    <AnimatePresence mode="wait">
-                        {status === 'exchanging' && (
-                            <motion.div key="exchanging" className="flex flex-col items-center space-y-6">
-                                <div className="relative">
-                                    <div className="w-16 h-16 rounded-full border-2 border-accent-info/20 flex items-center justify-center">
-                                        <Lock size={28} className="text-accent-info animate-pulse" />
-                                    </div>
-                                    <div className="absolute inset-0 w-16 h-16 rounded-full border-t-2 border-accent-info animate-spin" />
-                                </div>
-                                <div className="space-y-1">
-                                    <Text variant="heading" size="sm" weight="black" block color="primary">TOKEN_EXCHANGE</Text>
-                                    <Text size="xs" color="muted" weight="bold" block uppercase>Negotiating secure session...</Text>
-                                </div>
-                            </motion.div>
-                        )}
-
-                        {status === 'success' && (
-                            <motion.div key="success" className="flex flex-col items-center space-y-6">
-                                <div className="w-16 h-16 rounded-full bg-green-500/10 border border-green-500/20 flex items-center justify-center">
-                                    <ShieldCheck size={32} className="text-green-500" />
-                                </div>
-                                <div className="space-y-1">
-                                    <Text variant="heading" size="sm" weight="black" block color="primary">ACCESS_GRANTED</Text>
-                                    <Text size="xs" color="muted" weight="bold" block uppercase>Redirecting to terminal...</Text>
-                                </div>
-                            </motion.div>
-                        )}
-
+                <Window style={{ width: '100%' }}>
+                    <WindowHeader active style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <span>Upstox Account Connection</span>
                         {status === 'error' && (
-                            <motion.div key="error" className="flex flex-col items-center space-y-6">
-                                <div className="w-16 h-16 rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center">
-                                    <ServerCrash size={32} className="text-red-500" />
-                                </div>
-                                <div className="space-y-4">
-                                    <Text variant="heading" size="sm" weight="black" block color="down">HANDSHAKE_FAILED</Text>
-                                    <div className="p-3 bg-red-500/5 border border-red-500/10 rounded-lg">
-                                        <Text size="xs" color="muted" family="mono" block>{errorMsg}</Text>
-                                    </div>
-                                    
-                                    {debugInfo && debugInfo.port !== '5173' && (
-                                        <div className="flex items-center gap-2 p-2 bg-yellow-500/10 border border-yellow-500/20 rounded">
-                                            <AlertCircle size={14} className="text-yellow-500 shrink-0" />
-                                            <Text size="xs" color="primary" weight="bold" style={{ textAlign: 'left' }}>
-                                                PORT_MISMATCH: Detected port {debugInfo.port}. If your app is registered on 5173, exchange will fail.
-                                            </Text>
-                                        </div>
-                                    )}
-                                </div>
-
-                                <button 
-                                    onClick={() => navigate('/api')}
-                                    className="px-6 py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded transition-colors"
-                                >
-                                    <Text size="xs" weight="black" color="primary">RECONFIGURE_API</Text>
-                                </button>
-                            </motion.div>
+                            <Button square size="sm" onClick={() => navigate('/api')} title="Close">
+                                <span style={{ fontWeight: 'bold', lineHeight: 1 }}>&times;</span>
+                            </Button>
                         )}
-                    </AnimatePresence>
-                </div>
-                
-                <div className="mt-6 flex items-center justify-center gap-4 opacity-20">
-                    <Globe size={10} color={COLOR.text.primary} />
-                    <span className="text-[8px] font-mono text-white tracking-[0.4em] uppercase">UPSTOX_OAUTH_v2_TLS_1.3</span>
+                    </WindowHeader>
+                    <WindowContent>
+                        <AnimatePresence mode="wait">
+                            {status === 'exchanging' && (
+                                <motion.div
+                                    key="exchanging"
+                                    initial={{ opacity: 0 }}
+                                    animate={{ opacity: 1 }}
+                                    exit={{ opacity: 0 }}
+                                    style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: SPACE[4], padding: `${SPACE[4]} 0` }}
+                                >
+                                    <Hourglass size={32} />
+                                    <div style={{ textAlign: 'center' }}>
+                                        <div style={{ fontSize: TYPE.size.md, fontWeight: TYPE.weight.bold, color: COLOR.text.primary, marginBottom: SPACE[1] }}>
+                                            Token Exchange
+                                        </div>
+                                        <div style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted }}>
+                                            Negotiating secure session with Upstox&hellip;
+                                        </div>
+                                    </div>
+                                </motion.div>
+                            )}
+
+                            {status === 'success' && (
+                                <motion.div
+                                    key="success"
+                                    initial={{ opacity: 0 }}
+                                    animate={{ opacity: 1 }}
+                                    exit={{ opacity: 0 }}
+                                    style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: SPACE[4], padding: `${SPACE[4]} 0` }}
+                                >
+                                    <ShieldCheck size={32} color={COLOR.semantic.up} />
+                                    <div style={{ textAlign: 'center' }}>
+                                        <div style={{ fontSize: TYPE.size.md, fontWeight: TYPE.weight.bold, color: COLOR.semantic.up, marginBottom: SPACE[1] }}>
+                                            Access Granted
+                                        </div>
+                                        <div style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted }}>
+                                            Redirecting to terminal&hellip;
+                                        </div>
+                                    </div>
+                                </motion.div>
+                            )}
+
+                            {status === 'error' && (
+                                <motion.div
+                                    key="error"
+                                    initial={{ opacity: 0 }}
+                                    animate={{ opacity: 1 }}
+                                    exit={{ opacity: 0 }}
+                                    style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: SPACE[3], padding: `${SPACE[2]} 0`, width: '100%' }}
+                                >
+                                    <ServerCrash size={32} color={COLOR.semantic.down} />
+                                    <div style={{ fontSize: TYPE.size.md, fontWeight: TYPE.weight.bold, color: COLOR.semantic.down }}>
+                                        Handshake Failed
+                                    </div>
+
+                                    <Frame variant="field" style={{ width: '100%', padding: SPACE[2], boxSizing: 'border-box' }}>
+                                        <div style={{ fontSize: TYPE.size.xs, color: COLOR.text.secondary, wordBreak: 'break-word' }}>
+                                            {errorMsg}
+                                        </div>
+                                    </Frame>
+
+                                    {debugInfo && debugInfo.port !== '5173' && (
+                                        <Frame
+                                            variant="status"
+                                            style={{ display: 'flex', gap: SPACE[2], alignItems: 'flex-start', padding: SPACE[2], width: '100%', boxSizing: 'border-box' }}
+                                        >
+                                            <AlertCircle size={14} color={COLOR.semantic.warning} style={{ flexShrink: 0, marginTop: 2 }} />
+                                            <span style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.bold, color: COLOR.text.primary, textAlign: 'left' }}>
+                                                Port mismatch: detected port {debugInfo.port}. If your app is registered on 5173, the exchange will fail.
+                                            </span>
+                                        </Frame>
+                                    )}
+
+                                    <Button onClick={() => navigate('/api')} style={{ marginTop: SPACE[1] }}>
+                                        Reconfigure API
+                                    </Button>
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
+                    </WindowContent>
+                </Window>
+
+                <div style={{ marginTop: SPACE[3], display: 'flex', justifyContent: 'center' }}>
+                    <span style={{ fontSize: '0.625rem', color: COLOR.text.onBase, opacity: 0.7, letterSpacing: TYPE.letterSpacing.wide }}>
+                        UPSTOX OAUTH v2 &middot; TLS 1.3
+                    </span>
                 </div>
             </motion.div>
         </div>

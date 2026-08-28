@@ -1,5 +1,16 @@
 import React from 'react';
-import { Activity, Search, Settings, ShieldCheck, Zap } from 'lucide-react';
+import { Activity, Search, Settings, ShieldCheck, X, Zap } from 'lucide-react';
+import {
+  Button as R95Button,
+  Checkbox,
+  GroupBox,
+  ProgressBar,
+  Radio,
+  Separator,
+  Window,
+  WindowContent,
+  WindowHeader,
+} from 'react95';
 import {
   ActionWrapper,
   BrandLockup,
@@ -12,7 +23,6 @@ import {
   Input,
   KeyBadge,
   MetricWrapper,
-  OverlayShell,
   PageShell,
   SectionHeader,
   Select,
@@ -24,10 +34,14 @@ import {
 } from '../ds';
 
 export const DesignSystemShowcase: React.FC = () => {
+  const [orderType, setOrderType] = React.useState<'market' | 'limit'>('market');
+  const [confirmBeforeSubmit, setConfirmBeforeSubmit] = React.useState(true);
+  const [fillPct, setFillPct] = React.useState(62);
+
   return (
     <PageShell
       title="DESIGN SYSTEM"
-      subtitle="Wrapper, atom, shell, and archetype preview route"
+      subtitle="react95-composed ds atoms/shells, plus raw library primitives used unmodified"
       icon={<Zap size={12} />}
       tone="accent"
       actions={
@@ -48,14 +62,23 @@ export const DesignSystemShowcase: React.FC = () => {
           </ActionWrapper>
         </div>
 
-        <SectionHeader title="ATOMS" subtitle="Shared control scale with flat edges and even-only typography." />
+        <SectionHeader title="ATOMS" subtitle="Shared control scale, financial color semantics, and iconography." />
         <div style={{ display: 'flex', gap: SPACE[3], flexWrap: 'wrap', alignItems: 'center' }}>
           <Button variant="ghost">GHOST</Button>
           <Button variant="accent">ACCENT</Button>
           <Button variant="filled">FILLED</Button>
-          <Tag label="CONNECTED" variant="up" />
+          <Button variant="buy">BUY</Button>
+          <Button variant="sell">SELL</Button>
           <KeyBadge keys="CTRL + K" />
           <IconWrapper icon={<ShieldCheck size={12} />} tone="accent" />
+        </div>
+        <div style={{ display: 'flex', gap: SPACE[3], flexWrap: 'wrap', alignItems: 'center' }}>
+          <Tag label="CONNECTED" variant="up" />
+          <Tag label="DISCONNECTED" variant="down" />
+          <Tag label="PENDING" variant="warning" />
+          <Tag label="INFO" variant="info" />
+          <Tag label="NSE" variant="nse" />
+          <Tag label="BSE" variant="bse" />
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: SPACE[4] }}>
@@ -91,7 +114,7 @@ export const DesignSystemShowcase: React.FC = () => {
 
         <CommandSurface
           width="100%"
-          header={<div style={{ padding: SPACE[3] }}><Text size="xs" color="muted">COMMAND SURFACE</Text></div>}
+          title="Command Surface"
           footer={<div style={{ padding: SPACE[3] }}><StatusWrapper label="TERMINAL_READY" tone="up" /></div>}
         >
           <div style={{ padding: SPACE[4], display: 'grid', gap: SPACE[2] }}>
@@ -99,6 +122,63 @@ export const DesignSystemShowcase: React.FC = () => {
             <Text size="xs" color="muted">Registry-driven command rows and keyboard affordances live here.</Text>
           </div>
         </CommandSurface>
+
+        <SectionHeader
+          title="REACT95 PRIMITIVES"
+          subtitle="Library chrome used directly, unmodified — Window, GroupBox, Checkbox, Radio, ProgressBar."
+        />
+        <div style={{ display: 'flex', gap: SPACE[4], flexWrap: 'wrap', alignItems: 'flex-start' }}>
+          <Window style={{ width: '22rem', flexShrink: 0 }}>
+            <WindowHeader active style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span>Order Ticket — NIFTY 50</span>
+              <R95Button square size="sm" aria-label="Close">
+                <X size={10} />
+              </R95Button>
+            </WindowHeader>
+            <WindowContent>
+              <GroupBox label="ORDER TYPE" style={{ marginBottom: SPACE[3] }}>
+                <Radio
+                  name="orderType"
+                  label="Market"
+                  value="market"
+                  checked={orderType === 'market'}
+                  onChange={() => setOrderType('market')}
+                />
+                <Radio
+                  name="orderType"
+                  label="Limit"
+                  value="limit"
+                  checked={orderType === 'limit'}
+                  onChange={() => setOrderType('limit')}
+                />
+              </GroupBox>
+
+              <Checkbox
+                label="Confirm before submit"
+                checked={confirmBeforeSubmit}
+                onChange={(e) => setConfirmBeforeSubmit(e.target.checked)}
+              />
+
+              <Separator style={{ margin: `${SPACE[3]} 0` }} />
+
+              <Text size="xs" color="muted" style={{ display: 'block', marginBottom: SPACE[1] }}>
+                FILL PROGRESS
+              </Text>
+              <ProgressBar value={fillPct} />
+            </WindowContent>
+          </Window>
+
+          <div style={{ maxWidth: '20rem', display: 'grid', gap: SPACE[3] }}>
+            <Text size="sm" color="secondary">
+              Window, WindowHeader, WindowContent, GroupBox, Checkbox, Radio, and ProgressBar render here exactly
+              as react95 ships them — the library owns every bevel, fill, and border. Only layout props (width,
+              margin) are applied from the outside.
+            </Text>
+            <Button variant="ghost" onClick={() => setFillPct((pct) => (pct >= 100 ? 0 : Math.min(100, pct + 8)))}>
+              + FILL 8%
+            </Button>
+          </div>
+        </div>
       </div>
     </PageShell>
   );

@@ -2,6 +2,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { Flame, MapPin, Search, Filter, Eye, EyeOff, Shield, Radio, Activity, AlertTriangle, Layers, Target, Info, ShieldAlert, RefreshCw } from 'lucide-react';
 import { MapContainer, TileLayer, Marker, Popup, useMap, ZoomControl, CircleMarker } from 'react-leaflet';
 import L from 'leaflet';
+import { Button, Frame, ScrollView, Slider, TextInput } from 'react95';
 import { COLOR, TYPE, BORDER, SPACE, WidgetShell, EmptyState, Text } from '../../ds';
 import axios from 'axios';
 import { useSettingsStore } from '../../store/useSettingsStore';
@@ -66,14 +67,14 @@ const FireMap: React.FC = () => {
             // Official NASA endpoint requiring Map Key (Global Area: -180,-90,180,90 for 1 Day)
             const url = `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${nasaApiKey}/VIIRS_SNPP_NRT/-180,-90,180,90/1`;
             const response = await axios.get(url);
-            
+
             const lines = response.data.split('\n');
             const headers = lines[0].split(',');
-            
+
             const data: FirePoint[] = lines.slice(1).map((line: string) => {
                 const values = line.split(',');
                 if (values.length < 10) return null;
-                
+
                 const obj: any = {};
                 headers.forEach((h: string, i: number) => {
                     const key = h.trim();
@@ -82,7 +83,7 @@ const FireMap: React.FC = () => {
                 });
                 return obj as FirePoint;
             });
-            
+
             // Filter out invalid data
             const cleanData = data.filter((f: any) => f !== null && !isNaN(f.latitude));
 
@@ -109,8 +110,8 @@ const FireMap: React.FC = () => {
     const filteredFires = useMemo(() => {
         return fires.filter(f => {
             const matchesFrp = f.frp >= frpThreshold;
-            const matchesSearch = searchQuery === '' || 
-                                 f.latitude.toString().includes(searchQuery) || 
+            const matchesSearch = searchQuery === '' ||
+                                 f.latitude.toString().includes(searchQuery) ||
                                  f.longitude.toString().includes(searchQuery);
             return matchesFrp && matchesSearch;
         });
@@ -125,8 +126,8 @@ const FireMap: React.FC = () => {
     if (!nasaApiKey) {
         return (
             <WidgetShell>
-                <EmptyState 
-                    icon={<Flame size={48} strokeWidth={1} />} 
+                <EmptyState
+                    icon={<Flame size={48} strokeWidth={1} />}
                     message="CONFIG_REQUIRED"
                     subMessage="NASA FIRMS Map Key is required for thermal anomaly detection."
                 />
@@ -139,27 +140,27 @@ const FireMap: React.FC = () => {
             <WidgetShell.Toolbar>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1 }}>
                     <Text size="xs" weight="black" style={{ letterSpacing: TYPE.letterSpacing.caps }}>THERMAL FIRE MAP</Text>
-                    <div style={{ 
-                        fontSize: TYPE.size.xs, 
-                        padding: '1px 8px', 
-                        background: `${COLOR.semantic.down}20`, 
-                        color: COLOR.semantic.down, 
-                        border: `1px solid ${COLOR.semantic.down}40`,
-                        borderRadius: '2px', 
-                        fontWeight: TYPE.weight.black,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        letterSpacing: TYPE.letterSpacing.caps
-                    }}>
+                    <Frame
+                        variant="status"
+                        style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            padding: '1px 8px',
+                            fontSize: TYPE.size.xs,
+                            fontWeight: TYPE.weight.black,
+                            color: COLOR.semantic.down,
+                            letterSpacing: TYPE.letterSpacing.caps,
+                        }}
+                    >
                         <Activity size={10} /> LIVE
-                    </div>
+                    </Frame>
                 </div>
-                <div style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, display: 'flex', alignItems: 'center', gap: '12px', fontWeight: TYPE.weight.black, fontFamily: TYPE.family.mono }}>
-                    <span>EXTREME: {stats.extreme}</span>
-                    <button onClick={() => fetchFires(true)} style={{ background: 'transparent', border: 'none', color: COLOR.text.muted, cursor: 'pointer', padding: '0 4px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <Text family="mono" size="xs" color="muted" weight="black">EXTREME: {stats.extreme}</Text>
+                    <Button size="sm" square onClick={() => fetchFires(true)} title="Refresh">
                         <RefreshCw size={12} className={loading ? 'spin' : ''} />
-                    </button>
+                    </Button>
                 </div>
             </WidgetShell.Toolbar>
 
@@ -167,28 +168,27 @@ const FireMap: React.FC = () => {
                 {/* Control Panel */}
                 <div style={{ width: '280px', borderRight: BORDER.standard, background: COLOR.bg.surface, display: 'flex', flexDirection: 'column' }}>
                     <div style={{ padding: '16px', borderBottom: BORDER.standard, background: COLOR.bg.elevated }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: COLOR.bg.surface, border: BORDER.standard, padding: '8px 12px', borderRadius: '2px', marginBottom: '20px' }}>
-                            <Search size={14} color={COLOR.text.muted} />
-                            <input 
+                        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', marginBottom: '20px' }}>
+                            <Search size={14} color={COLOR.text.muted} style={{ position: 'absolute', left: '8px', zIndex: 1, pointerEvents: 'none' }} />
+                            <TextInput
                                 value={searchQuery}
                                 onChange={e => setSearchQuery(e.target.value)}
                                 placeholder="LOCATE_COORDS..."
-                                style={{ background: 'transparent', border: 'none', outline: 'none', color: COLOR.text.primary, fontSize: TYPE.size.xs, fontWeight: TYPE.weight.bold, fontFamily: TYPE.family.mono, width: '100%' }}
+                                fullWidth
+                                style={{ paddingLeft: '22px', fontSize: TYPE.size.xs, fontWeight: TYPE.weight.bold, fontFamily: TYPE.family.mono }}
                             />
                         </div>
 
                         <div style={{ marginBottom: '16px' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
                                 <label style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black, color: COLOR.text.muted, letterSpacing: TYPE.letterSpacing.caps }}>SCAN_THRESHOLD</label>
-                                <span style={{ fontSize: TYPE.size.xs, color: COLOR.semantic.down, fontWeight: TYPE.weight.black }}>{frpThreshold}MW+</span>
+                                <span style={{ fontSize: TYPE.size.xs, color: COLOR.semantic.down, fontWeight: TYPE.weight.black, fontFamily: TYPE.family.mono }}>{frpThreshold}MW+</span>
                             </div>
-                            <input 
-                                type="range" 
-                                min="0" 
-                                max="300" 
+                            <Slider
+                                min={0}
+                                max={300}
                                 value={frpThreshold}
-                                onChange={e => setFrpThreshold(Number(e.target.value))}
-                                style={{ width: '100%', cursor: 'pointer', accentColor: COLOR.semantic.down }}
+                                onChange={setFrpThreshold}
                             />
                             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: TYPE.size.xs, color: COLOR.text.muted, marginTop: '4px', fontWeight: TYPE.weight.bold }}>
                                 <span>FILTER_OFF</span>
@@ -202,16 +202,16 @@ const FireMap: React.FC = () => {
                         </div>
                     </div>
 
-                    <div style={{ flex: 1, overflowY: 'auto' }} className="custom-scrollbar">
+                    <ScrollView shadow style={{ flex: 1, minHeight: 0 }}>
                         {status === 'ERROR' ? (
-                            <EmptyState 
-                                icon={<ShieldAlert size={48} color={COLOR.semantic.down} strokeWidth={1} />} 
+                            <EmptyState
+                                icon={<ShieldAlert size={48} color={COLOR.semantic.down} strokeWidth={1} />}
                                 message="API_REJECTION"
                                 subMessage="NASA FIRMS servers are currently unresponsive or rejecting the request."
                             />
                         ) : filteredFires.length === 0 ? (
-                            <EmptyState 
-                                icon={<Flame size={48} strokeWidth={1} />} 
+                            <EmptyState
+                                icon={<Flame size={48} strokeWidth={1} />}
                                 message="NO_ANOMALIES"
                                 subMessage="No thermal anomalies detected at the current threshold."
                             />
@@ -220,26 +220,26 @@ const FireMap: React.FC = () => {
                                 <FireRow key={`${f.latitude}-${i}`} fire={f} onClick={() => setSelectedFire(f)} />
                             ))
                         )}
-                    </div>
+                    </ScrollView>
                 </div>
 
                 {/* Map View */}
-                <div style={{ flex: 1, background: COLOR.bg.base, position: 'relative' }}>
+                <div style={{ flex: 1, background: COLOR.bg.surface, position: 'relative' }}>
                     <MapContainer center={[20, 0]} zoom={3} style={{ height: '100%', width: '100%' }} zoomControl={false}>
                         <TileLayer url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" />
                         <ZoomControl position="bottomright" />
                         <MapController center={selectedFire ? [selectedFire.latitude, selectedFire.longitude] : undefined} />
 
                         {filteredFires.map((f, i) => (
-                            <CircleMarker 
-                                key={`m-${i}`} 
-                                center={[f.latitude, f.longitude]} 
+                            <CircleMarker
+                                key={`m-${i}`}
+                                center={[f.latitude, f.longitude]}
                                 radius={f.frp / 20 + 2}
-                                pathOptions={{ 
-                                    fillColor: getFireColor(f.frp), 
-                                    color: getFireColor(f.frp), 
-                                    weight: 1, 
-                                    fillOpacity: 0.6 
+                                pathOptions={{
+                                    fillColor: getFireColor(f.frp),
+                                    color: getFireColor(f.frp),
+                                    weight: 1,
+                                    fillOpacity: 0.6
                                 }}
                                 eventHandlers={{ click: () => setSelectedFire(f) }}
                             >
@@ -254,6 +254,16 @@ const FireMap: React.FC = () => {
             <style>{`
                 @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
                 .spin { animation: spin 1s linear infinite; }
+                .dark-popup .leaflet-popup-content-wrapper {
+                    background: transparent;
+                    box-shadow: none;
+                    padding: 0;
+                    border-radius: 0;
+                }
+                .dark-popup .leaflet-popup-content { margin: 0; }
+                .dark-popup .leaflet-popup-tip { background: ${COLOR.bg.surface}; border-radius: 0; }
+                .dark-popup .leaflet-popup-close-button { color: ${COLOR.text.muted} !important; font-size: 18px; top: 6px; right: 6px; z-index: 1; }
+                .dark-popup .leaflet-popup-close-button:hover { color: ${COLOR.text.primary} !important; background: none; }
             `}</style>
         </WidgetShell>
     );
@@ -268,23 +278,23 @@ const MapController: React.FC<{ center?: [number, number] }> = ({ center }) => {
 };
 
 const StatBox: React.FC<{ label: string, value: number, color: string }> = ({ label, value, color }) => (
-    <div style={{ background: COLOR.bg.surface, border: BORDER.standard, padding: '10px', borderRadius: '2px' }}>
+    <Frame variant="field" style={{ padding: '10px' }}>
         <div style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, marginBottom: '2px', fontWeight: TYPE.weight.black, letterSpacing: TYPE.letterSpacing.caps }}>{label}</div>
         <div style={{ fontSize: '16px', fontWeight: TYPE.weight.black, color: color, fontFamily: TYPE.family.mono }}>{value}</div>
-    </div>
+    </Frame>
 );
 
 const FireRow: React.FC<{ fire: FirePoint, onClick: () => void }> = ({ fire, onClick }) => (
-    <div 
+    <div
         onClick={onClick}
         style={{ padding: '12px', borderBottom: BORDER.standard, cursor: 'pointer', transition: 'background 0.1s linear' }}
         className="hover:bg-bg-elevated"
     >
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-            <span style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black, color: COLOR.text.primary }}>{fire.frp} MW POWER</span>
-            <span style={{ fontSize: TYPE.size.xs, padding: '1px 6px', background: `${getFireColor(fire.frp)}20`, border: `1px solid ${getFireColor(fire.frp)}40`, color: getFireColor(fire.frp), fontWeight: TYPE.weight.black, letterSpacing: TYPE.letterSpacing.caps, borderRadius: '2px' }}>
+            <span style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black, color: COLOR.text.primary, fontFamily: TYPE.family.mono }}>{fire.frp} MW POWER</span>
+            <Frame variant="status" style={{ fontSize: TYPE.size.xs, padding: '1px 6px', color: getFireColor(fire.frp), fontWeight: TYPE.weight.black, letterSpacing: TYPE.letterSpacing.caps }}>
                 {fire.daynight === 'D' ? 'DAY' : 'NIGHT'}
-            </span>
+            </Frame>
         </div>
         <div style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontFamily: TYPE.family.mono, fontWeight: TYPE.weight.bold }}>
             LAT: {fire.latitude.toFixed(4)} LON: {fire.longitude.toFixed(4)}
@@ -293,7 +303,7 @@ const FireRow: React.FC<{ fire: FirePoint, onClick: () => void }> = ({ fire, onC
 );
 
 const FirePopup: React.FC<{ fire: FirePoint }> = ({ fire }) => (
-    <div style={{ background: COLOR.bg.overlay, color: COLOR.text.primary, padding: '8px', fontSize: TYPE.size.xs }}>
+    <Frame variant="window" shadow style={{ minWidth: '260px', padding: '10px', fontSize: TYPE.size.xs }}>
         <div style={{ borderBottom: BORDER.standard, paddingBottom: '6px', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Flame size={14} color={getFireColor(fire.frp)} />
             <div style={{ fontWeight: TYPE.weight.black, letterSpacing: TYPE.letterSpacing.caps }}>THERMAL_SCAN_REPORT</div>
@@ -316,7 +326,7 @@ const FirePopup: React.FC<{ fire: FirePoint }> = ({ fire }) => (
                 <div style={{ fontWeight: TYPE.weight.black, fontFamily: TYPE.family.mono }}>{fire.latitude.toFixed(3)}, {fire.longitude.toFixed(3)}</div>
             </div>
         </div>
-    </div>
+    </Frame>
 );
 
 export default FireMap;

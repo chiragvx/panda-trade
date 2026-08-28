@@ -1,19 +1,20 @@
 import React, { useState, useEffect } from 'react';
+import { Frame, Hourglass } from 'react95';
 import { useUpstoxStore } from '../../store/useUpstoxStore';
 import { upstoxApi } from '../../services/upstoxApi';
-import { 
-    COLOR, 
-    TYPE, 
-    BORDER, 
-    SPACE, 
-    Text, 
-    Badge, 
-    Price, 
-    Change, 
-    WidgetShell, 
-    Button 
+import {
+    COLOR,
+    TYPE,
+    BORDER,
+    SPACE,
+    Text,
+    Badge,
+    Price,
+    Change,
+    WidgetShell,
+    SegmentedControl,
 } from '../../ds';
-import { Search, Activity, RefreshCw } from 'lucide-react';
+import { Search, Activity } from 'lucide-react';
 
 interface ScreenerResult {
     symbol: string;
@@ -83,28 +84,16 @@ export const NLScreener: React.FC = () => {
                     </div>
                 </WidgetShell.Toolbar.Left>
                 <WidgetShell.Toolbar.Right>
-                    <div style={{ display: 'flex', gap: '4px' }}>
-                        {(['GAINERS', 'LOSERS', 'VOLUME'] as const).map(f => (
-                            <button
-                                key={f}
-                                onClick={() => setFilter(f)}
-                                style={{
-                                    padding: '2px 8px',
-                                    background: filter === f ? COLOR.bg.elevated : 'transparent',
-                                    border: BORDER.standard,
-                                    color: filter === f ? COLOR.text.primary : COLOR.text.muted,
-                                    fontSize: TYPE.size.xs,
-                                    fontWeight: TYPE.weight.black,
-                                    cursor: 'pointer',
-                                    borderRadius: '2px',
-                                    transition: 'all 0.1s linear',
-                                    letterSpacing: TYPE.letterSpacing.caps
-                                }}
-                            >
-                                {f}
-                            </button>
-                        ))}
-                    </div>
+                    <SegmentedControl
+                        size="xs"
+                        value={filter}
+                        onChange={(v) => setFilter(v as 'GAINERS' | 'LOSERS' | 'VOLUME')}
+                        options={[
+                            { label: 'GAINERS', value: 'GAINERS' },
+                            { label: 'LOSERS', value: 'LOSERS' },
+                            { label: 'VOLUME', value: 'VOLUME' },
+                        ]}
+                    />
                 </WidgetShell.Toolbar.Right>
             </WidgetShell.Toolbar>
 
@@ -136,19 +125,19 @@ export const NLScreener: React.FC = () => {
                 ))}
                 {isLoading && results.length === 0 && (
                     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '200px', gap: '12px' }}>
-                         <RefreshCw size={24} className="animate-spin" color={COLOR.text.muted} />
+                         <Hourglass size={24} />
                          <Text size="sm" color="muted" weight="bold">SCANNING_MARKET_SNAPSHOTS...</Text>
                     </div>
                 )}
             </div>
 
-            <div style={{ height: '32px', padding: '0 12px', borderTop: BORDER.standard, background: COLOR.bg.elevated, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Frame variant="status" style={{ height: '32px', padding: '0 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Activity size={12} color={COLOR.semantic.up} />
                     <Text size="xs" color="muted" weight="bold">SCOPE: NSE_50_BLUECHIPS</Text>
                 </div>
                 <Badge label="UPSTOX_ENGINE_V3" variant="info" />
-            </div>
+            </Frame>
         </WidgetShell>
     );
 };

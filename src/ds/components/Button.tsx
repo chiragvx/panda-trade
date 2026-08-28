@@ -1,11 +1,14 @@
 import React from 'react';
-import { Loader2 } from 'lucide-react';
-import { COLOR, MOTION, SIZE, SPACE, TYPE } from '../tokens';
+import { Button as R95Button, Hourglass } from 'react95';
+import { COLOR, SPACE, TYPE } from '../tokens';
 import { humanizeLabel } from '../textFormat';
 
+type ButtonVariant = 'ghost' | 'filled' | 'accent' | 'buy' | 'sell' | 'danger' | 'primary' | 'secondary' | 'outline';
+type ButtonSize = 'xs' | 'sm' | 'md';
+
 interface ButtonProps {
-  variant?: 'ghost' | 'filled' | 'accent' | 'buy' | 'sell' | 'danger' | 'primary' | 'secondary' | 'outline';
-  size?: 'xs' | 'sm' | 'md';
+  variant?: ButtonVariant;
+  size?: ButtonSize;
   disabled?: boolean;
   onClick?: (e: React.MouseEvent) => void;
   children: React.ReactNode;
@@ -15,26 +18,30 @@ interface ButtonProps {
   loading?: boolean;
 }
 
-const SIZE_STYLES = {
-  xs: { height: '1.75rem', padding: `0 ${SPACE[3]}`, fontSize: TYPE.size.xs },
-  sm: { height: '2rem', padding: `0 ${SPACE[3]}`, fontSize: TYPE.size.sm },
-  md: { height: '2.25rem', padding: `0 ${SPACE[4]}`, fontSize: TYPE.size.md },
-};
+// react95 Button only ships 3 heights (sm=28 / md=36 / lg=44). Ours had xs=28 / sm=32 / md=36 —
+// xs and (old) md land on exact react95 matches, so the tiers are shifted up one notch rather
+// than collapsed, preserving 3 visually distinct sizes.
+const R95_SIZE: Record<ButtonSize, 'sm' | 'md' | 'lg'> = { xs: 'sm', sm: 'md', md: 'lg' };
 
-const BASE: React.CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  borderRadius: '0',
-  fontFamily: TYPE.family.mono,
-  fontWeight: TYPE.weight.bold,
-  letterSpacing: TYPE.letterSpacing.wide,
-  cursor: 'pointer',
-  border: `1px solid ${COLOR.bg.border}`,
-  outline: 'none',
-  whiteSpace: 'nowrap',
-  flexShrink: 0,
-  boxSizing: 'border-box',
+const FONT_SIZE: Record<ButtonSize, string> = { xs: TYPE.size.xs, sm: TYPE.size.sm, md: TYPE.size.md };
+
+// Bevel/emphasis comes ONLY from react95's own `variant`/`primary` props (its real chrome) —
+// never hand-rolled. Semantic meaning (buy/sell/danger/accent) is carried purely by text
+// color, per the migration contract: react95 Button chrome itself must stay unmodified.
+const VARIANT_CONFIG: Record<ButtonVariant, { variant95: 'default' | 'flat' | 'thin' | 'raised'; primary?: boolean; color?: string }> = {
+  // 'thin' = invisible border until hover/focus/active — the closest react95 analog to a ghost button.
+  ghost: { variant95: 'thin' },
+  filled: { variant95: 'default' },
+  // 'primary' adds react95's own inset "default action" outline — used for both our old
+  // `primary` and `accent` variants, with accent additionally tinted the Win95 title-bar blue.
+  primary: { variant95: 'default', primary: true },
+  accent: { variant95: 'default', primary: true, color: COLOR.semantic.info },
+  buy: { variant95: 'default', color: COLOR.semantic.up },
+  sell: { variant95: 'default', color: COLOR.semantic.down },
+  danger: { variant95: 'default', primary: true, color: COLOR.semantic.down },
+  // 'flat' = react95's 2D low-emphasis chrome, for our two lowest-emphasis variants.
+  secondary: { variant95: 'flat', color: COLOR.text.secondary },
+  outline: { variant95: 'flat', color: COLOR.text.muted },
 };
 
 export const Button: React.FC<ButtonProps> = ({
@@ -48,90 +55,30 @@ export const Button: React.FC<ButtonProps> = ({
   className,
   loading,
 }) => {
-  const [hovered, setHovered] = React.useState(false);
   const renderedChildren = typeof children === 'string' ? humanizeLabel(children) : children;
-
-  const variantStyle = (): React.CSSProperties => {
-    switch (variant) {
-      case 'ghost':
-        return {
-          background: 'transparent',
-          border: `1px solid ${hovered ? COLOR.text.secondary : COLOR.bg.border}`,
-          color: hovered ? COLOR.text.primary : COLOR.text.secondary,
-        };
-      case 'filled':
-        return {
-          background: hovered ? COLOR.interactive.hover : COLOR.bg.overlay,
-          border: `1px solid ${COLOR.bg.border}`,
-          color: COLOR.text.primary,
-        };
-      case 'accent':
-        return {
-          background: hovered ? COLOR.interactive.active : COLOR.semantic.info,
-          border: `1px solid ${COLOR.semantic.info}`,
-          color: hovered ? COLOR.text.primary : COLOR.text.inverse,
-        };
-      case 'buy':
-        return {
-          background: hovered ? COLOR.semantic.up : 'transparent',
-          border: `1px solid ${COLOR.semantic.up}`,
-          color: hovered ? COLOR.text.inverse : COLOR.semantic.up,
-        };
-      case 'sell':
-        return {
-          background: hovered ? COLOR.semantic.down : 'transparent',
-          border: `1px solid ${COLOR.semantic.down}`,
-          color: hovered ? COLOR.text.inverse : COLOR.semantic.down,
-        };
-      case 'danger':
-        return {
-          background: hovered ? `${COLOR.semantic.down}18` : 'transparent',
-          border: `1px solid ${COLOR.semantic.down}`,
-          color: COLOR.semantic.down,
-        };
-      case 'primary':
-        return {
-          background: hovered ? COLOR.bg.subtle : COLOR.bg.overlay,
-          border: `1px solid ${hovered ? COLOR.text.muted : COLOR.bg.border}`,
-          color: COLOR.text.primary,
-        };
-      case 'secondary':
-        return {
-          background: 'transparent',
-          border: `1px solid ${COLOR.bg.border}`,
-          color: COLOR.text.secondary,
-        };
-      case 'outline':
-        return {
-          background: 'transparent',
-          border: `1px solid ${COLOR.text.muted}`,
-          color: COLOR.text.muted,
-        };
-      default:
-        return {};
-    }
-  };
+  const cfg = VARIANT_CONFIG[variant] ?? VARIANT_CONFIG.ghost;
 
   return (
-    <button
+    <R95Button
       title={title}
       disabled={disabled}
       onClick={onClick}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      variant={cfg.variant95}
+      primary={cfg.primary}
+      size={R95_SIZE[size]}
+      className={className}
       style={{
-        ...BASE,
-        ...SIZE_STYLES[size],
-        ...variantStyle(),
-        opacity: (disabled || loading) ? 0.4 : 1,
-        cursor: (disabled || loading) ? 'not-allowed' : 'pointer',
-        transition: `background ${MOTION.duration.hover} ${MOTION.easing.standard}, color ${MOTION.duration.hover} ${MOTION.easing.standard}, border-color ${MOTION.duration.hover} ${MOTION.easing.standard}`,
+        fontSize: FONT_SIZE[size],
+        color: cfg.color,
+        cursor: loading ? 'wait' : undefined,
+        opacity: loading ? 0.75 : undefined,
         ...style,
       }}
-      className={className}
     >
-      {loading ? <Loader2 className="animate-spin" size={12} style={{ marginRight: children ? SPACE[2] : '0' }} /> : null}
+      {loading ? (
+        <Hourglass size={size === 'xs' ? 10 : 12} style={{ marginRight: children ? SPACE[2] : 0, flexShrink: 0 }} />
+      ) : null}
       {renderedChildren}
-    </button>
+    </R95Button>
   );
 };

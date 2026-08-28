@@ -8,14 +8,18 @@ interface Props {
   chartType?: 'line' | 'area';
 }
 
+// Multi-series line colors — sourced from design tokens (not raw hex) so they stay
+// legible against the react95 "original" theme's light canvas. The previous palette
+// included a pure white entry, which was invisible on the old dark canvas's opposite —
+// now it would be invisible on this light one, so every entry here is a token that
+// reads clearly on a white/light-grey Win95 field.
 const COLORS = [
-    '#FF7722', // Info/Orange
-    '#00d084', // Up/Green
-    '#ff3b57', // Down/Red
-    '#b06aff', // Purple
-    '#3388aa', // Cyan
-    '#f5a623', // Warning/Gold
-    '#FFFFFF', // Primary/White
+    COLOR.semantic.info,    // Win95 title-bar blue — primary accent
+    COLOR.semantic.up,      // Green
+    COLOR.semantic.down,    // Red
+    COLOR.semantic.purple,  // Purple
+    '#006666',              // Dark teal
+    COLOR.semantic.warning, // Gold
 ];
 
 export const IndicatorChart: React.FC<Props> = ({ data, chartType = 'line' }) => {
@@ -42,8 +46,10 @@ export const IndicatorChart: React.FC<Props> = ({ data, chartType = 'line' }) =>
   }, [data]);
 
   if (chartData.length === 0) {
+    // Chrome text, not tabular data — inherits ms_sans_serif from <body> rather
+    // than hardcoding a fontFamily, matching EmptyState's convention elsewhere.
     return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: COLOR.text.muted, fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: COLOR.text.muted, fontSize: TYPE.size.sm, fontWeight: TYPE.weight.bold }}>
         NO_CHART_DATA_FOR_SELECTION
       </div>
     );
@@ -64,8 +70,8 @@ export const IndicatorChart: React.FC<Props> = ({ data, chartType = 'line' }) =>
           <CartesianGrid strokeDasharray="3 3" stroke={COLOR.bg.border} vertical={false} />
           <XAxis dataKey="year" stroke={COLOR.text.muted} fontSize={10} tickLine={false} axisLine={false} />
           <YAxis domain={['auto', 'auto']} stroke={COLOR.text.muted} fontSize={10} tickLine={false} axisLine={false} tickFormatter={(val) => val.toLocaleString()} />
-          <Tooltip 
-            contentStyle={{ backgroundColor: COLOR.bg.elevated, border: BORDER.standard, borderRadius: '4px', fontFamily: TYPE.family.mono, fontSize: '11px' }}
+          <Tooltip
+            contentStyle={{ backgroundColor: COLOR.bg.elevated, border: BORDER.standard, borderRadius: '0px', fontFamily: TYPE.family.mono, fontSize: '11px' }}
             itemStyle={{ color: COLOR.text.primary }}
           />
           <Area type="monotone" dataKey={regions[0]} stroke={COLORS[0]} fillOpacity={1} fill="url(#colorValue)" />
@@ -75,8 +81,8 @@ export const IndicatorChart: React.FC<Props> = ({ data, chartType = 'line' }) =>
           <CartesianGrid strokeDasharray="3 3" stroke={COLOR.bg.border} vertical={false} />
           <XAxis dataKey="year" stroke={COLOR.text.muted} fontSize={10} tickLine={false} axisLine={false} />
           <YAxis domain={['auto', 'auto']} stroke={COLOR.text.muted} fontSize={10} tickLine={false} axisLine={false} tickFormatter={(val) => val.toLocaleString()} />
-          <Tooltip 
-            contentStyle={{ backgroundColor: COLOR.bg.elevated, border: BORDER.standard, borderRadius: '4px', fontFamily: TYPE.family.mono, fontSize: '11px' }}
+          <Tooltip
+            contentStyle={{ backgroundColor: COLOR.bg.elevated, border: BORDER.standard, borderRadius: '0px', fontFamily: TYPE.family.mono, fontSize: '11px' }}
             itemStyle={{ color: COLOR.text.primary }}
           />
           {isMulti && <Legend wrapperStyle={{ fontSize: '10px', paddingTop: '10px', fontFamily: TYPE.family.mono }} />}

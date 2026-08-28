@@ -1,6 +1,7 @@
 import React from 'react';
-import { Info, Edit2, X } from 'lucide-react';
-import { COLOR, TYPE, BORDER, Text, Badge, Change, WidgetShell, Button } from '../../ds';
+import { Info, X } from 'lucide-react';
+import { GroupBox } from 'react95';
+import { COLOR, BORDER, SPACE, Text, Badge, Change, WidgetShell, Button, KeyValue } from '../../ds';
 import { useUpstoxStore } from '../../store/useUpstoxStore';
 import { useLayoutStore, useSelectionStore } from '../../store/useStore';
 import { upstoxApi } from '../../services/upstoxApi';
@@ -16,21 +17,9 @@ const fmtPx = (v: unknown) => `₹${fmt2(v)}`;
 
 const CANCELLABLE = ['open', 'put order req received', 'trigger pending', 'after market order req received', 'pending'];
 
-// ─── layout helpers ───────────────────────────────────────────────────────────
-const SectionLabel: React.FC<{ label: string }> = ({ label }) => (
-  <div style={{ padding: '10px 0 4px', borderBottom: `1px solid ${COLOR.bg.border}`, marginBottom: 2 }}>
-    <Text size="xs" weight="bold" color="muted" style={{ letterSpacing: '0.14em' }}>{label}</Text>
-  </div>
-);
-
-const Row: React.FC<{ label: string; value: React.ReactNode; accent?: boolean }> = ({ label, value, accent }) => (
-  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0', borderBottom: `1px solid ${COLOR.bg.border}` }}>
-    <Text size="xs" color="muted" weight="medium" style={{ letterSpacing: '0.06em' }}>{label}</Text>
-    <span style={{ fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm, color: accent ? COLOR.semantic.info : COLOR.text.primary, fontWeight: 600, textAlign: 'right', maxWidth: '60%', wordBreak: 'break-all' }}>
-      {value ?? '—'}
-    </span>
-  </div>
-);
+// GroupBox gives each cluster of fields a proper Win95 fieldset notch-title —
+// KeyValue rows inside stack naturally as block children, no extra flex needed.
+const groupBoxStyle: React.CSSProperties = { marginBottom: SPACE[3] };
 
 // ─── ORDER view ───────────────────────────────────────────────────────────────
 const OrderView: React.FC<{ data: any }> = ({ data }) => {
@@ -97,29 +86,33 @@ const OrderView: React.FC<{ data: any }> = ({ data }) => {
         </div>
       </div>
 
-      <SectionLabel label="IDENTITY" />
-      <Row label="ORDER ID" value={<Text size="xs" color="muted">{raw.order_id || data.id || '—'}</Text>} />
-      <Row label="PLACED AT" value={(raw.order_timestamp || '').split(' ')[1] || '--'} />
-      {raw.parent_order_id && <Row label="PARENT ID" value={<Text size="xs" color="muted">{raw.parent_order_id}</Text>} />}
+      <GroupBox label="Identity" style={groupBoxStyle}>
+        <KeyValue label="Order ID" value={<Text size="xs" color="muted">{raw.order_id || data.id || '—'}</Text>} />
+        <KeyValue label="Placed At" value={(raw.order_timestamp || '').split(' ')[1] || '--'} />
+        {raw.parent_order_id && <KeyValue label="Parent ID" value={<Text size="xs" color="muted">{raw.parent_order_id}</Text>} />}
+      </GroupBox>
 
-      <SectionLabel label="EXECUTION" />
-      <Row label="QUANTITY" value={toNum(raw.quantity || data.quantity)} />
-      <Row label="FILLED QTY" value={toNum(raw.filled_quantity)} />
-      <Row label="PENDING QTY" value={toNum(raw.pending_quantity)} />
-      <Row label="DISCLOSED QTY" value={toNum(raw.disclosed_quantity) || '—'} />
+      <GroupBox label="Execution" style={groupBoxStyle}>
+        <KeyValue label="Quantity" value={toNum(raw.quantity || data.quantity)} />
+        <KeyValue label="Filled Qty" value={toNum(raw.filled_quantity)} />
+        <KeyValue label="Pending Qty" value={toNum(raw.pending_quantity)} />
+        <KeyValue label="Disclosed Qty" value={toNum(raw.disclosed_quantity) || '—'} />
+      </GroupBox>
 
-      <SectionLabel label="PRICING" />
-      <Row label="ORDER PRICE" value={toNum(raw.price) > 0 ? fmtPx(raw.price) : 'MARKET'} />
-      <Row label="AVG PRICE" value={toNum(raw.average_price || data.price) > 0 ? fmtPx(raw.average_price || data.price) : '—'} />
-      <Row label="TRIGGER PX" value={toNum(raw.trigger_price) > 0 ? fmtPx(raw.trigger_price) : '—'} />
-      <Row label="LTP" value={ltp > 0 ? fmtPx(ltp) : '—'} />
+      <GroupBox label="Pricing" style={groupBoxStyle}>
+        <KeyValue label="Order Price" value={toNum(raw.price) > 0 ? fmtPx(raw.price) : 'MARKET'} />
+        <KeyValue label="Avg Price" value={toNum(raw.average_price || data.price) > 0 ? fmtPx(raw.average_price || data.price) : '—'} />
+        <KeyValue label="Trigger Px" value={toNum(raw.trigger_price) > 0 ? fmtPx(raw.trigger_price) : '—'} />
+        <KeyValue label="LTP" value={ltp > 0 ? fmtPx(ltp) : '—'} divider={false} />
+      </GroupBox>
 
-      <SectionLabel label="FLAGS" />
-      <Row label="AMO" value={raw.is_amo ? 'YES' : 'NO'} accent={!!raw.is_amo} />
-      {raw.tag && <Row label="TAG" value={raw.tag} />}
-      {raw.status_message && (
-        <Row label="MESSAGE" value={<Text size="xs" color={statusLower === 'rejected' ? 'down' : 'secondary'}>{raw.status_message}</Text>} />
-      )}
+      <GroupBox label="Flags" style={groupBoxStyle}>
+        <KeyValue label="AMO" value={raw.is_amo ? 'YES' : 'NO'} valueColor={raw.is_amo ? 'info' : 'primary'} />
+        {raw.tag && <KeyValue label="Tag" value={raw.tag} />}
+        {raw.status_message && (
+          <KeyValue label="Message" value={<Text size="xs" color={statusLower === 'rejected' ? 'down' : 'secondary'}>{raw.status_message}</Text>} divider={false} />
+        )}
+      </GroupBox>
 
       {/* Actions */}
       <div style={{ display: 'flex', gap: 6, marginTop: 16, flexWrap: 'wrap' }}>
@@ -172,26 +165,30 @@ const PositionView: React.FC<{ data: any }> = ({ data }) => {
         </div>
       </div>
 
-      <SectionLabel label="QUANTITY" />
-      <Row label="NET QTY" value={<span style={{ color: qty > 0 ? COLOR.semantic.up : qty < 0 ? COLOR.semantic.down : COLOR.text.muted, fontWeight: 800 }}>{qty > 0 ? `+${qty}` : qty}</span>} />
-      <Row label="BUY QTY" value={toNum(data.day_buy_quantity || data.buy_quantity)} />
-      <Row label="SELL QTY" value={toNum(data.day_sell_quantity || data.sell_quantity)} />
-      <Row label="OVERNIGHT QTY" value={toNum(data.overnight_quantity)} />
+      <GroupBox label="Quantity" style={groupBoxStyle}>
+        <KeyValue label="Net Qty" value={qty > 0 ? `+${qty}` : qty} valueColor={qty > 0 ? 'up' : qty < 0 ? 'down' : 'muted'} />
+        <KeyValue label="Buy Qty" value={toNum(data.day_buy_quantity || data.buy_quantity)} />
+        <KeyValue label="Sell Qty" value={toNum(data.day_sell_quantity || data.sell_quantity)} />
+        <KeyValue label="Overnight Qty" value={toNum(data.overnight_quantity)} divider={false} />
+      </GroupBox>
 
-      <SectionLabel label="PRICING" />
-      <Row label="BUY AVG" value={avg > 0 ? fmtPx(avg) : '—'} />
-      <Row label="SELL AVG" value={toNum(data.sell_price) > 0 ? fmtPx(data.sell_price) : '—'} />
-      <Row label="CLOSE PRICE" value={toNum(data.close_price) > 0 ? fmtPx(data.close_price) : '—'} />
-      <Row label="LTP" value={ltp > 0 ? fmtPx(ltp) : '—'} />
+      <GroupBox label="Pricing" style={groupBoxStyle}>
+        <KeyValue label="Buy Avg" value={avg > 0 ? fmtPx(avg) : '—'} />
+        <KeyValue label="Sell Avg" value={toNum(data.sell_price) > 0 ? fmtPx(data.sell_price) : '—'} />
+        <KeyValue label="Close Price" value={toNum(data.close_price) > 0 ? fmtPx(data.close_price) : '—'} />
+        <KeyValue label="LTP" value={ltp > 0 ? fmtPx(ltp) : '—'} divider={false} />
+      </GroupBox>
 
-      <SectionLabel label="P&L" />
-      <Row label="UNREALISED" value={<Change value={toNum(data.unrealised_profit, pnl)} format="absolute" size="xs" />} />
-      <Row label="REALISED" value={<Change value={toNum(data.realised_profit)} format="absolute" size="xs" />} />
-      <Row label="TOTAL P&L" value={<Change value={pnl} format="absolute" size="xs" weight="bold" />} />
+      <GroupBox label="P&L" style={groupBoxStyle}>
+        <KeyValue label="Unrealised" value={<Change value={toNum(data.unrealised_profit, pnl)} format="absolute" size="xs" />} />
+        <KeyValue label="Realised" value={<Change value={toNum(data.realised_profit)} format="absolute" size="xs" />} />
+        <KeyValue label="Total P&L" value={<Change value={pnl} format="absolute" size="xs" weight="bold" />} divider={false} />
+      </GroupBox>
 
-      <SectionLabel label="VALUE" />
-      <Row label="NET VALUE" value={fmtPx(ltp * qty)} />
-      <Row label="MULTIPLIER" value={toNum(data.multiplier, 1)} />
+      <GroupBox label="Value" style={groupBoxStyle}>
+        <KeyValue label="Net Value" value={fmtPx(ltp * qty)} />
+        <KeyValue label="Multiplier" value={toNum(data.multiplier, 1)} divider={false} />
+      </GroupBox>
 
       <div style={{ display: 'flex', gap: 6, marginTop: 16 }}>
         <Button variant="buy" style={{ flex: 1 }} onClick={() => { setSelectedSymbol(sym); setTimeout(() => openOrderModal('BUY'), 0); }}>ADD</Button>
@@ -235,26 +232,30 @@ const HoldingView: React.FC<{ data: any }> = ({ data }) => {
         </div>
       </div>
 
-      <SectionLabel label="QUANTITY" />
-      <Row label="HELD QTY" value={qty} />
-      <Row label="T1 QTY" value={<span style={{ color: toNum(data.t1_quantity) > 0 ? COLOR.semantic.info : COLOR.text.primary }}>{toNum(data.t1_quantity)}</span>} />
-      <Row label="COLLATERAL QTY" value={toNum(data.collateral_quantity) || '—'} />
+      <GroupBox label="Quantity" style={groupBoxStyle}>
+        <KeyValue label="Held Qty" value={qty} />
+        <KeyValue label="T1 Qty" value={toNum(data.t1_quantity)} valueColor={toNum(data.t1_quantity) > 0 ? 'info' : 'primary'} />
+        <KeyValue label="Collateral Qty" value={toNum(data.collateral_quantity) || '—'} divider={false} />
+      </GroupBox>
 
-      <SectionLabel label="PRICING" />
-      <Row label="AVG COST" value={avg > 0 ? fmtPx(avg) : '—'} />
-      <Row label="LTP" value={ltp > 0 ? fmtPx(ltp) : '—'} />
-      <Row label="CLOSE PRICE" value={toNum(data.close_price) > 0 ? fmtPx(data.close_price) : '—'} />
-      <Row label="DAY CHANGE" value={<Change value={toNum(data.day_change_percentage)} format="percent" size="xs" />} />
+      <GroupBox label="Pricing" style={groupBoxStyle}>
+        <KeyValue label="Avg Cost" value={avg > 0 ? fmtPx(avg) : '—'} />
+        <KeyValue label="LTP" value={ltp > 0 ? fmtPx(ltp) : '—'} />
+        <KeyValue label="Close Price" value={toNum(data.close_price) > 0 ? fmtPx(data.close_price) : '—'} />
+        <KeyValue label="Day Change" value={<Change value={toNum(data.day_change_percentage)} format="percent" size="xs" />} divider={false} />
+      </GroupBox>
 
-      <SectionLabel label="VALUE" />
-      <Row label="INVESTED" value={cost > 0 ? fmtPx(cost) : '—'} />
-      <Row label="CURRENT VALUE" value={currentVal > 0 ? fmtPx(currentVal) : '—'} />
-      <Row label="TOTAL P&L" value={<Change value={pnl} format="absolute" size="xs" weight="bold" />} />
-      <Row label="RETURN %" value={<Change value={pct} format="percent" size="xs" weight="bold" />} />
+      <GroupBox label="Value" style={groupBoxStyle}>
+        <KeyValue label="Invested" value={cost > 0 ? fmtPx(cost) : '—'} />
+        <KeyValue label="Current Value" value={currentVal > 0 ? fmtPx(currentVal) : '—'} />
+        <KeyValue label="Total P&L" value={<Change value={pnl} format="absolute" size="xs" weight="bold" />} />
+        <KeyValue label="Return %" value={<Change value={pct} format="percent" size="xs" weight="bold" />} divider={false} />
+      </GroupBox>
 
-      <SectionLabel label="IDENTITY" />
-      <Row label="ISIN" value={<Text size="xs" color="muted">{data.isin || '—'}</Text>} />
-      <Row label="PRODUCT" value={data.product || '—'} />
+      <GroupBox label="Identity" style={groupBoxStyle}>
+        <KeyValue label="ISIN" value={<Text size="xs" color="muted">{data.isin || '—'}</Text>} />
+        <KeyValue label="Product" value={data.product || '—'} divider={false} />
+      </GroupBox>
 
       <div style={{ display: 'flex', gap: 6, marginTop: 16 }}>
         <Button variant="buy" style={{ flex: 1 }} onClick={() => { setSelectedSymbol(sym); setTimeout(() => openOrderModal('BUY'), 0); }}>BUY MORE</Button>
@@ -280,9 +281,9 @@ const DetailsWidget: React.FC = () => {
             <div style={{ width: 6, height: 6, borderRadius: '50%', background: typeBg[detailsItem.type] }} />
             <Text size="xs" weight="bold" style={{ letterSpacing: '0.08em' }}>{typeLabel[detailsItem.type]} DETAILS</Text>
             <div style={{ flex: 1 }} />
-            <button onClick={() => setDetailsItem(null)} style={{ background: 'none', border: 'none', color: COLOR.text.muted, cursor: 'pointer', display: 'flex', alignItems: 'center', padding: 4 }} title="Clear">
+            <Button variant="ghost" size="xs" onClick={() => setDetailsItem(null)} title="Clear" style={{ padding: '0 6px' }}>
               <X size={13} />
-            </button>
+            </Button>
           </>
         ) : (
           <>

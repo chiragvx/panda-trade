@@ -7,49 +7,56 @@ export default {
   theme: {
     extend: {
       colors: {
+        // CSS-variable references, not hardcoded hex — these track whichever react95
+        // theme is active (src/react95/theme.tsx writes the vars to <html> on every
+        // theme change; see themeToCssVars in src/react95/themes.ts). Keep in sync with
+        // src/ds/tokens.ts COLOR and src/index.css's :root defaults.
         bg: {
-          base: '#050505',
-          surface: '#0a0a0a',
-          elevated: '#111111',
-          overlay: '#161616',
-          border: '#242424',
-          subtle: '#1b1b1b',
+          base: 'var(--bg-base)',
+          surface: 'var(--bg-surface)',
+          elevated: 'var(--bg-elevated)',
+          overlay: 'var(--bg-overlay)',
+          canvas: 'var(--canvas)',
+          border: 'var(--border)',
+          subtle: 'var(--bg-subtle)',
         },
         text: {
-          primary: '#f5f5f5',
-          secondary: '#b8b8b8',
-          muted: '#6a6a6a',
-          inverse: '#050505',
+          primary: 'var(--text-primary)',
+          secondary: 'var(--text-secondary)',
+          muted: 'var(--text-muted)',
+          inverse: 'var(--text-inverse)',
         },
+        // Financial semantics keep a fixed hue in every theme but adaptive lightness for
+        // WCAG contrast — see ensureReadableColor in src/react95/themes.ts.
         semantic: {
-          up: '#00c978',
-          down: '#ff4d6d',
-          warning: '#c89b2c',
-          info: '#ff7a1a',
-          purple: '#9c6bff',
+          up: 'var(--color-up)',
+          down: 'var(--color-down)',
+          warning: 'var(--color-warning)',
+          info: 'var(--color-info)',
+          purple: 'var(--color-purple)',
         },
         accent: {
-          info: '#ff7a1a',
-          green: '#00c978',
-          red: '#ff4d6d',
-          warning: '#c89b2c',
-          purple: '#9c6bff',
+          info: 'var(--color-info)',
+          green: 'var(--color-up)',
+          red: 'var(--color-down)',
+          warning: 'var(--color-warning)',
+          purple: 'var(--color-purple)',
         },
         interactive: {
-          hover: '#131313',
-          selected: '#1a1108',
-          focus: '#ff7a1a',
-          active: '#221407',
+          hover: 'var(--interactive-hover)',
+          selected: 'var(--interactive-selected)',
+          focus: 'var(--interactive-focus)',
+          active: 'var(--interactive-active)',
         },
         border: {
-          DEFAULT: '#242424',
+          DEFAULT: 'var(--border)',
         },
       },
       fontFamily: {
         mono: ['"JetBrains Mono"', 'monospace'],
-        sans: ['"JetBrains Mono"', 'monospace'],
-        heading: ['"JetBrains Mono"', 'monospace'],
-        ui: ['"JetBrains Mono"', 'monospace'],
+        sans: ["'ms_sans_serif'", 'Tahoma', 'Arial', 'sans-serif'],
+        heading: ["'ms_sans_serif'", 'Tahoma', 'Arial', 'sans-serif'],
+        ui: ["'ms_sans_serif'", 'Tahoma', 'Arial', 'sans-serif'],
         data: ['"JetBrains Mono"', 'monospace'],
       },
       fontSize: {

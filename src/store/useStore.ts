@@ -17,11 +17,8 @@ export interface DetailsItem { type: DetailsItemType; data: any; }
 interface LayoutStore {
   pinnedTabsets: Record<string, boolean>;
   activeTabsetId: string | null;
-  isOrderModalOpen: boolean;
   orderMode: 'BUY' | 'SELL';
   editingOrder: any | null;
-  viewingOrder: any | null;
-  viewingHolding: any | null;
   detailsItem: DetailsItem | null;
   togglePin: (tabsetId: string) => void;
   setActiveTabsetId: (id: string | null) => void;
@@ -34,6 +31,9 @@ interface LayoutStore {
   closeOrderModal: () => void;
 }
 
+// Order entry lives in the docked OrderEntryWidget (flexlayout tab), not a floating modal —
+// these actions focus/open that tab (via window.targetWidget) and seed its mode/editingOrder;
+// there is no isOrderModalOpen flag because nothing modal-shaped is being toggled.
 export const useLayoutStore = create<LayoutStore>((set) => ({
   pinnedTabsets: {},
   activeTabsetId: null,
@@ -44,11 +44,8 @@ export const useLayoutStore = create<LayoutStore>((set) => ({
     }
   })),
   setActiveTabsetId: (id) => set({ activeTabsetId: id }),
-  isOrderModalOpen: false,
   orderMode: 'BUY',
   editingOrder: null,
-  viewingOrder: null,
-  viewingHolding: null,
   detailsItem: null,
   setDetailsItem: (item) => {
     set({ detailsItem: item });
@@ -59,11 +56,11 @@ export const useLayoutStore = create<LayoutStore>((set) => ({
     (window as any).targetWidget?.('details', 'Details');
   },
   openOrderModal: (mode) => {
-    set({ isOrderModalOpen: true, orderMode: mode, editingOrder: null, viewingOrder: null, viewingHolding: null });
+    set({ orderMode: mode, editingOrder: null });
     (window as any).targetWidget?.('orderEntry', 'ORDER_ENTRY');
   },
   openModifyModal: (order) => {
-    set({ isOrderModalOpen: true, orderMode: order.side, editingOrder: order, viewingOrder: null, viewingHolding: null });
+    set({ orderMode: order.side, editingOrder: order });
     (window as any).targetWidget?.('orderEntry', 'ORDER_MODIFICATION');
   },
   openOrderDetails: (order) => {
@@ -74,7 +71,7 @@ export const useLayoutStore = create<LayoutStore>((set) => ({
     set({ detailsItem: { type: 'holding', data: holding } });
     (window as any).targetWidget?.('details', 'Details');
   },
-  closeOrderModal: () => set({ isOrderModalOpen: false, editingOrder: null, viewingOrder: null, viewingHolding: null }),
+  closeOrderModal: () => set({ editingOrder: null }),
 }));
 
 import { persist } from 'zustand/middleware';

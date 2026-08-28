@@ -67,6 +67,13 @@ interface TextProps {
   children:   React.ReactNode;
 }
 
+// Variants that are chrome/labels rather than data values (section labels, italic
+// captions, headings) inherit ms_sans_serif from <body> per the Win95 type system —
+// only numeric/data text (the 'value' variant, and plain untagged Text, which in this
+// app is overwhelmingly used to render prices/quantities/percents) keeps the mono face
+// for column alignment. Callers can still force either face explicitly via `family`.
+const CHROME_VARIANTS = new Set<TextVariant>(['label', 'caption', 'heading']);
+
 export const Text: React.FC<TextProps> = ({
   variant,
   size,
@@ -84,13 +91,14 @@ export const Text: React.FC<TextProps> = ({
   children,
 }) => {
   const variantStyles = variant ? VARIANT_BASE[variant] : {};
+  const isChromeVariant = variant ? CHROME_VARIANTS.has(variant) : false;
   const renderedChildren = typeof children === 'string' && !preserveCase ? humanizeLabel(children) : children;
 
   return (
     <Tag
       className={className}
       style={{
-        fontFamily: TYPE.family.mono,
+        ...(!isChromeVariant && { fontFamily: TYPE.family.mono }),
         lineHeight: TYPE.lineHeight.tight,
         ...variantStyles,
         ...(size    && { fontSize:      TYPE.size[size] }),

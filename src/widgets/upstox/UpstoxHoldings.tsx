@@ -196,7 +196,7 @@ const UpstoxHoldings: React.FC = () => {
     return (
         <WidgetShell>
             {/* Portfolio Summary */}
-            <div style={{ display: 'flex', gap: '32px', padding: '12px 16px', background: COLOR.bg.base, borderBottom: BORDER.standard }}>
+            <div style={{ display: 'flex', gap: '32px', padding: '12px 16px', background: COLOR.bg.surface, borderBottom: BORDER.standard }}>
                 <div>
                     <Text variant="label" size="xs" weight="bold" color="muted" block style={{ letterSpacing: '0.05em' }}>Total Market Value</Text>
                     <Text size="xl" weight="bold" color="primary">

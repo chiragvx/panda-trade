@@ -46,6 +46,17 @@ export const WIDGET_REGISTRY: Record<string, WidgetConfig> = {
       branding: { iconKey: 'Globe', tone: 'accent' },
     }),
   },
+  marketBreadth: {
+    id: 'marketBreadth',
+    displayName: 'Market Breadth',
+    icon: 'Activity',
+    shortcut: '',
+    singleton: true,
+    category: 'Charts & Analytics',
+    presentation: createWidgetPresentation('table', {
+      branding: { iconKey: 'Activity', tone: 'accent' },
+    }),
+  },
   indices: {
     id: 'indices',
     displayName: 'Indices',
@@ -170,6 +181,32 @@ export const WIDGET_REGISTRY: Record<string, WidgetConfig> = {
     category: 'Account',
     presentation: createWidgetPresentation('account', {
       branding: { iconKey: 'Package', tone: 'semantic' },
+    }),
+  },
+  gttOrders: {
+    id: 'gttOrders',
+    displayName: 'Conditional Orders',
+    icon: 'Target',
+    shortcut: '',
+    singleton: true,
+    category: 'Account',
+    presentation: createWidgetPresentation('account', {
+      branding: { iconKey: 'Target', tone: 'semantic' },
+    }),
+  },
+  // Was reachable only by clicking Buy/Sell (which calls targetWidget('orderEntry', ...)) —
+  // closing the tab left no way back in short of trading again. Registering it makes it
+  // discoverable through the same +Widgets picker and Command Palette "Open" commands as
+  // everything else.
+  orderEntry: {
+    id: 'orderEntry',
+    displayName: 'Order Entry',
+    icon: 'Zap',
+    shortcut: '',
+    singleton: true,
+    category: 'Account',
+    presentation: createWidgetPresentation('account', {
+      branding: { iconKey: 'Zap', tone: 'semantic' },
     }),
   },
   fundamentals: {

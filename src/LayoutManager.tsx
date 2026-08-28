@@ -5,8 +5,9 @@ import { AnimatePresence, motion } from 'framer-motion';
 import autoAnimate from '@formkit/auto-animate';
 import { VARIANTS } from './animations/config';
 import { useMotionVariants } from './animations/useMotion';
-import { COLOR, TYPE, BORDER } from './ds/tokens';
-import 'flexlayout-react/style/dark.css';
+import { COLOR, TYPE } from './ds/tokens';
+import { Frame } from 'react95';
+import 'flexlayout-react/style/light.css';
 import * as Icons from 'lucide-react';
 
 import { WatchlistWidget } from './widgets/Watchlist/WatchlistWidget';
@@ -20,10 +21,12 @@ import {
   PortfolioWidget 
 } from './widgets/Other/Widgets';
 import UpstoxHoldings from './widgets/upstox/UpstoxHoldings';
+import { GTTOrdersWidget } from './widgets/upstox/GTTOrdersWidget';
 import ActivityWidget from './widgets/upstox/ActivityWidget';
 import DetailsWidget from './widgets/upstox/DetailsWidget';
 import { IndicesWidget } from './widgets/Other/IndicesWidget';
 import { OIGraphWidget } from './widgets/Other/OIGraphWidget';
+import { MarketBreadthWidget } from './widgets/Other/MarketBreadthWidget';
 import { TechnicalsWidget } from './widgets/Other/TechnicalsWidget';
 import { ETFScanner } from './widgets/Other/ETFScanner';
 import { HeatmapStub } from './widgets/Other/Stubs';
@@ -68,11 +71,13 @@ const renderWidget = (id: string, node: TabNode) => {
         case 'trending': return <TrendingWidget />;
         case 'positions': return <PositionsWidget />;
         case 'orders': return <OrdersWidget />;
+        case 'gttOrders': return <GTTOrdersWidget />;
         case 'portfolio': return <PortfolioWidget />;
         case 'indices': return <IndicesWidget />;
         case 'etf-scanner': return <ETFScanner />;
         case 'holdings-heatmap': return <HeatmapWidget />;
         case 'oi-graph': return <OIGraphWidget />;
+        case 'marketBreadth': return <MarketBreadthWidget />;
         case 'technicals': return <TechnicalsWidget />;
         case 'options-chain': return <OptionChainWidget />;
         case 'fundamentals': return <FundamentalsWidget />;
@@ -94,7 +99,16 @@ const renderWidget = (id: string, node: TabNode) => {
         case 'snake': return <SnakeGame />;
         case 'minesweeper': return <Minesweeper />;
         case 'wordle': return <WordleGame />;
-        default: return <div className="p-8 text-center text-accent-red font-black">Widget not found: {id}</div>;
+        default: return (
+            <div className="h-full w-full flex items-center justify-center p-8">
+                <Frame variant="field" style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '16px 24px' }}>
+                    <Icons.ShieldAlert size={16} color={COLOR.semantic.down} />
+                    <span style={{ color: COLOR.semantic.down, fontWeight: TYPE.weight.bold, fontSize: TYPE.size.sm }}>
+                        Widget not found: {id}
+                    </span>
+                </Frame>
+            </div>
+        );
     }
 };
 
@@ -127,6 +141,10 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({ model }) => {
         .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
         .join(' ');
     };
+
+    // Exposed so code outside the FlexLayout tree (e.g. the Command Palette's "Save Layout"
+    // command) can serialize the current layout without needing the model threaded through props.
+    (window as any).flexLayoutModel = model;
 
     (window as any).addNodeToLayout = (componentId: string, nodeName?: string) => {
       let targetId = (window as any).activeTabsetId || undefined;
@@ -314,7 +332,10 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({ model }) => {
                 key="pin-button"
                 className="flexlayout__tabset_header_button"
                 style={{
-                  color: isPinned ? '#FF7722' : '#FFFFFF',
+                  // Sits on the tabset header (--bg-tabbar, i.e. theme.material) — not guaranteed
+                  // dark, so text.inverse (white) isn't safe here; text.primary always contrasts
+                  // against material since it's react95's own canvasText.
+                  color: isPinned ? COLOR.semantic.warning : COLOR.text.primary,
                 }}
                 onClick={(e) => {
                     e.stopPropagation();

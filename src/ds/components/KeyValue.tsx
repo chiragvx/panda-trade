@@ -15,11 +15,14 @@ const VALUE_COLOR: Record<KVValueColor, string> = {
   warning:   COLOR.semantic.warning,
 };
 
+// Label text (e.g. "BID", "QTY") is a heading/caption, not tabular data — no
+// fontFamily override, inherits ms_sans_serif from <body>. The value span
+// below keeps TYPE.family.mono: KeyValue's `value` is overwhelmingly a
+// price/quantity/percent/P&L figure across this codebase, so it stays on the
+// numeric monospace face for column-style alignment.
 const LABEL_STYLE: React.CSSProperties = {
-  fontFamily:    TYPE.family.mono,
   fontSize:      TYPE.size.xs,
   fontWeight:    TYPE.weight.bold,
-  
   letterSpacing: TYPE.letterSpacing.caps,
   color:         COLOR.text.muted,
   whiteSpace:    'nowrap',

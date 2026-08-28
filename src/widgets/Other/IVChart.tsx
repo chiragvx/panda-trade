@@ -2,9 +2,10 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useUpstoxStore } from '../../store/useUpstoxStore';
 import { useSelectionStore } from '../../store/useStore';
 import { upstoxApi } from '../../services/upstoxApi';
-import { WidgetShell, Select } from '../../ds';
+import { WidgetShell, Select, EmptyState } from '../../ds';
 import { COLOR, TYPE, BORDER, SPACE } from '../../ds/tokens';
-import { TrendingUp, Activity, Filter, Info, Search } from 'lucide-react';
+import { Hourglass, Frame } from 'react95';
+import { TrendingUp, Filter } from 'lucide-react';
 import { NIFTY_50 } from '../../utils/defaultSymbol';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { getDisplayTicker } from '../../utils/liveSymbols';
@@ -91,15 +92,14 @@ export const IVChart: React.FC = () => {
                 </div>
             </WidgetShell.Toolbar>
 
-            <div style={{ flex: 1, padding: SPACE[4], display: 'flex', flexDirection: 'column', background: COLOR.bg.base }}>
+            <div style={{ flex: 1, padding: SPACE[4], display: 'flex', flexDirection: 'column' }}>
                 {isLoading ? (
-                    <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '12px' }}>
+                         <Hourglass size={24} />
                          <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontFamily: TYPE.family.mono, fontWeight: TYPE.weight.black }}>CALCULATING_IV_MESH...</span>
                     </div>
                 ) : data.length === 0 ? (
-                    <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                         <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontFamily: TYPE.family.mono, fontWeight: TYPE.weight.black }}>NO_IV_DATA_DETECTED</span>
-                    </div>
+                    <EmptyState icon={<TrendingUp size={32} />} message="NO_IV_DATA_DETECTED" />
                 ) : (
                     <ResponsiveContainer width="100%" height="100%" minHeight={150}>
                         <BarChart data={data}>
@@ -108,7 +108,7 @@ export const IVChart: React.FC = () => {
                             <YAxis fontSize={11} stroke={COLOR.bg.border} tick={{ fill: COLOR.text.muted, fontWeight: TYPE.weight.bold, fontFamily: TYPE.family.mono }} domain={['auto', 'auto']} />
                             <Tooltip 
                                 contentStyle={{ background: COLOR.bg.overlay, border: BORDER.standard, fontSize: TYPE.size.xs, borderRadius: 0, fontWeight: TYPE.weight.black }}
-                                cursor={{ fill: 'rgba(255,255,255,0.05)' }}
+                                cursor={{ fill: COLOR.bg.elevated, opacity: 0.4 }}
                             />
                             <Bar dataKey="iv" fill={COLOR.semantic.info}>
                                 {data.map((entry, index) => (
@@ -120,10 +120,10 @@ export const IVChart: React.FC = () => {
                 )}
             </div>
 
-            <div style={{ padding: '8px 12px', borderTop: BORDER.standard, background: COLOR.bg.elevated, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Frame variant="status" style={{ height: '32px', padding: '0 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
                 <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.black, letterSpacing: TYPE.letterSpacing.caps }}>UPSTOX_V2_INTELLIGENCE</span>
                 <span style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black, color: COLOR.semantic.info, letterSpacing: TYPE.letterSpacing.caps }}>IV_LIVE: STABLE</span>
-            </div>
+            </Frame>
         </WidgetShell>
     );
 };

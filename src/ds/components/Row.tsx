@@ -30,6 +30,11 @@ export const Row: React.FC<RowProps> = ({
   <div
     className={className}
     onClick={onClick}
+    onKeyDown={onClick ? (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); }
+    } : undefined}
+    tabIndex={onClick ? 0 : undefined}
+    role={onClick ? 'button' : undefined}
     style={{
       display:    'flex',
       alignItems: 'center',
@@ -37,6 +42,10 @@ export const Row: React.FC<RowProps> = ({
       minHeight:  ROW_HEIGHT[density],
       padding:    '0 12px',
       background: selected ? COLOR.interactive.selected : 'transparent',
+      // COLOR.interactive.selectedText, not text.inverse — interactive.selected isn't
+      // guaranteed to be dark across every theme, so neither is white-on-it; selectedText is
+      // computed per-theme to whichever of black/white actually contrasts against it.
+      color:      selected ? COLOR.interactive.selectedText : undefined,
       borderBottom: noBorder ? 'none' : BORDER.standard,
       cursor:     onClick ? 'pointer' : 'default',
       flexShrink: 0,

@@ -5,6 +5,7 @@ import { COLOR, TYPE } from '../../ds/tokens';
 import { WidgetShell } from '../../ds/components/WidgetShell';
 import { StatusBanner } from '../../ds/components/StatusBanner';
 import { EmptyState } from '../../ds/components/EmptyState';
+import { Button } from '../../ds/components/Button';
 
 const UpstoxGTT: React.FC = () => {
     const { accessToken, status } = useUpstoxStore();
@@ -33,13 +34,13 @@ const UpstoxGTT: React.FC = () => {
                  <span style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.bold,  letterSpacing: TYPE.letterSpacing.caps, display: 'flex', alignItems: 'center', gap: '8px' }}>
                     GTT_ENGINE [UPSTOX]
                  </span>
-                 <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-                    <button style={{ background: 'none', border: 'none', color: COLOR.text.muted, cursor: 'pointer' }} className="hover:text-text-primary">
+                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <Button variant="ghost" size="xs" title="New Trigger">
                         <Plus size={12} />
-                    </button>
-                    <button onClick={fetchGTT} style={{ background: 'none', border: 'none', color: COLOR.text.muted, cursor: 'pointer' }} className={loading ? 'animate-spin' : 'hover:text-text-primary'}>
-                        <RefreshCw size={12} />
-                    </button>
+                    </Button>
+                    <Button variant="ghost" size="xs" onClick={fetchGTT} title="Refresh">
+                        <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
+                    </Button>
                  </div>
             </WidgetShell.Toolbar>
 

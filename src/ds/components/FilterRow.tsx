@@ -1,4 +1,5 @@
 import React from 'react';
+import { Toolbar as R95Toolbar } from 'react95';
 import { COLOR, BORDER, LAYOUT } from '../tokens';
 
 interface FilterRowProps {
@@ -17,6 +18,11 @@ interface FilterRowProps {
  * Height: LAYOUT.filterH = 32px
  * Padding: 0 12px horizontal (cellPadH)
  * Gap: 8px between children
+ *
+ * react95's own Toolbar ships with no background/border of its own (just a
+ * flex row + padding reset), so composing it here isn't overriding any of
+ * its chrome — we use it as the flex-row primitive and layer this app's
+ * surface/border on top via style, same as ds/components/Toolbar.tsx.
  */
 export const FilterRow: React.FC<FilterRowProps> = ({
   children,
@@ -25,13 +31,12 @@ export const FilterRow: React.FC<FilterRowProps> = ({
   style,
   className,
 }) => (
-  <div
+  <R95Toolbar
+    noPadding
     className={className}
     style={{
       height:      LAYOUT.filterH,
       minHeight:   LAYOUT.filterH,
-      display:     'flex',
-      alignItems:  'center',
       padding:     '0 12px',
       gap:         '8px',
       background:  noBackground ? 'transparent' : COLOR.bg.surface,
@@ -41,5 +46,5 @@ export const FilterRow: React.FC<FilterRowProps> = ({
     }}
   >
     {children}
-  </div>
+  </R95Toolbar>
 );

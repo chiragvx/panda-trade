@@ -1,19 +1,22 @@
 import React, { useMemo } from 'react';
 import { AreaChart, Area, ResponsiveContainer } from 'recharts';
+import { Hourglass } from 'react95';
 import { useUpstoxStore } from '../../store/useUpstoxStore';
 import { useFearGreedData } from './useFearGreedData';
-import { COLOR, TYPE, BORDER, SPACE } from '../../ds/tokens';
-import { Loader2, AlertCircle } from 'lucide-react';
+import { COLOR, TYPE, BORDER, SPACE, WidgetShell, EmptyState, Badge } from '../../ds';
+import { AlertCircle } from 'lucide-react';
+
+type BadgeVariant = React.ComponentProps<typeof Badge>['variant'];
 
 const FearIndex: React.FC = () => {
   const { score, components, loading, error } = useFearGreedData();
 
   const getStatus = (s: number) => {
-    if (s < 20) return { label: 'EXTREME FEAR', color: COLOR.semantic.down };
-    if (s < 40) return { label: 'FEAR', color: COLOR.semantic.warning };
-    if (s < 60) return { label: 'NEUTRAL', color: COLOR.text.muted };
-    if (s < 80) return { label: 'GREED', color: COLOR.semantic.info };
-    return { label: 'EXTREME GREED', color: COLOR.semantic.up };
+    if (s < 20) return { label: 'EXTREME FEAR', color: COLOR.semantic.down, variant: 'down' as BadgeVariant };
+    if (s < 40) return { label: 'FEAR', color: COLOR.semantic.warning, variant: 'warning' as BadgeVariant };
+    if (s < 60) return { label: 'NEUTRAL', color: COLOR.text.muted, variant: 'muted' as BadgeVariant };
+    if (s < 80) return { label: 'GREED', color: COLOR.semantic.info, variant: 'info' as BadgeVariant };
+    return { label: 'EXTREME GREED', color: COLOR.semantic.up, variant: 'up' as BadgeVariant };
   };
 
   const status = getStatus(score);
@@ -21,19 +24,21 @@ const FearIndex: React.FC = () => {
 
   if (loading) {
     return (
-      <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: COLOR.bg.base }}>
-        <Loader2 className="animate-spin" size={24} color={COLOR.text.muted} />
-      </div>
+      <WidgetShell style={{ alignItems: 'center', justifyContent: 'center' }}>
+        <Hourglass size={24} />
+      </WidgetShell>
     );
   }
 
   if (error) {
     return (
-        <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: COLOR.bg.base, padding: '20px', textAlign: 'center' }}>
-          <AlertCircle size={32} color={COLOR.semantic.down} style={{ marginBottom: '12px' }} />
-          <div style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black, color: COLOR.text.primary, marginBottom: '4px', letterSpacing: TYPE.letterSpacing.caps }}>CALCULATION_ERROR</div>
-          <div style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.bold }}>{error}</div>
-        </div>
+      <WidgetShell>
+        <EmptyState
+          icon={<AlertCircle size={48} color={COLOR.semantic.down} strokeWidth={1} />}
+          message="CALCULATION_ERROR"
+          subMessage={error}
+        />
+      </WidgetShell>
     );
   }
 
@@ -46,7 +51,7 @@ const FearIndex: React.FC = () => {
   };
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', padding: SPACE[4], background: COLOR.bg.base, overflowY: 'auto', fontFamily: TYPE.family.mono }}>
+    <WidgetShell style={{ padding: SPACE[4], overflowY: 'auto' }}>
       <div style={{ position: 'relative', width: '100%', aspectRatio: '16/9', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <svg viewBox="0 0 100 55" style={{ width: '80%', overflow: 'visible' }}>
           <path d="M10 50 A 40 40 0 0 1 90 50" fill="none" stroke={COLOR.bg.elevated} strokeWidth="10" />
@@ -64,24 +69,11 @@ const FearIndex: React.FC = () => {
         </svg>
 
         <div style={{ position: 'absolute', top: '45%', textAlign: 'center', left: '50%', transform: 'translateX(-50%)' }}>
-          <div style={{ fontSize: '24px', fontWeight: TYPE.weight.bold, color: COLOR.text.primary, fontVariantNumeric: 'tabular-nums', margin: 0, lineHeight: 1 }}>
+          <div style={{ fontSize: '24px', fontWeight: TYPE.weight.bold, color: COLOR.text.primary, fontFamily: TYPE.family.mono, fontVariantNumeric: 'tabular-nums', margin: 0, lineHeight: 1 }}>
             {Math.round(score)}
           </div>
-          <div
-            style={{
-              fontSize: TYPE.size.xs,
-              fontWeight: TYPE.weight.black,
-              color: status.color,
-              border: `1px solid ${status.color}40`,
-              background: COLOR.bg.surface,
-              padding: '2px 8px',
-              
-              marginTop: '4px',
-              letterSpacing: TYPE.letterSpacing.caps,
-              borderRadius: '2px'
-            }}
-          >
-            {status.label}
+          <div style={{ marginTop: '4px', display: 'inline-block' }}>
+            <Badge label={status.label} variant={status.variant} />
           </div>
         </div>
       </div>
@@ -108,7 +100,7 @@ const FearIndex: React.FC = () => {
       </div>
 
       <div style={{ marginTop: 'auto', paddingTop: SPACE[4], borderTop: BORDER.standard, height: '48px', minHeight: '48px', position: 'relative', overflow: 'hidden' }}>
-        <div style={{ position: 'absolute', top: '-4px', right: 0, fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black, color: COLOR.text.muted, background: COLOR.bg.base, padding: '0 4px',  letterSpacing: TYPE.letterSpacing.caps }}>
+        <div style={{ position: 'absolute', top: '-4px', right: 0, fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black, color: COLOR.text.muted, background: COLOR.bg.canvas, padding: '0 4px',  letterSpacing: TYPE.letterSpacing.caps }}>
           LAST_7D_TREND
         </div>
         <ResponsiveContainer width="100%" height={48}>
@@ -117,7 +109,7 @@ const FearIndex: React.FC = () => {
           </AreaChart>
         </ResponsiveContainer>
       </div>
-    </div>
+    </WidgetShell>
   );
 };
 

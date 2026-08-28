@@ -1,9 +1,26 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Bomb, Flag, RefreshCw, Shield } from 'lucide-react';
-import { Button, COLOR, SPACE, Text, TYPE } from '../../ds';
+import { Bomb, Clock, Flag, PartyPopper, Shield, Skull, Smile } from 'lucide-react';
+import { Button as R95Button, Frame } from 'react95';
+import { COLOR, SPACE, Text, TYPE } from '../../ds';
 
 const GRID_SIZE = 9;
 const MINE_COUNT = 10;
+// Matches react95 Button's `size="sm"` block size so hidden-cell Buttons and
+// revealed-cell Frames line up exactly on the same grid.
+const CELL_SIZE = 28;
+
+// Classic Minesweeper digit colors — purely decorative game flavor, unrelated
+// to (and never overriding) the app's financial up/down color semantics.
+const NUMBER_COLOR: Record<number, string> = {
+  1: COLOR.semantic.info,
+  2: COLOR.semantic.up,
+  3: COLOR.semantic.down,
+  4: '#000080',
+  5: '#800000',
+  6: '#008080',
+  7: '#000000',
+  8: '#808080',
+};
 
 interface Cell {
   isMine: boolean;
@@ -62,6 +79,7 @@ export const Minesweeper: React.FC = () => {
   const [win, setWin] = useState(false);
   const [isFlagMode, setIsFlagMode] = useState(false);
   const [isBoardReady, setIsBoardReady] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
 
   const flagsRemaining = useMemo(
     () => MINE_COUNT - grid.flat().filter((cell) => cell.isFlagged).length,
@@ -74,11 +92,21 @@ export const Minesweeper: React.FC = () => {
     setWin(false);
     setIsFlagMode(false);
     setIsBoardReady(false);
+    setElapsed(0);
   }, []);
 
   useEffect(() => {
     resetGame();
   }, [resetGame]);
+
+  // Classic Minesweeper elapsed-time counter: ticks once the first cell is
+  // revealed, stops on win/loss. Purely local game-flavor state — no live
+  // data wiring involved.
+  useEffect(() => {
+    if (!isBoardReady || gameOver) return;
+    const id = window.setInterval(() => setElapsed((s) => Math.min(999, s + 1)), 1000);
+    return () => window.clearInterval(id);
+  }, [isBoardReady, gameOver]);
 
   const checkWin = useCallback((nextGrid: Cell[][]) => {
     const hiddenNonMines = nextGrid.flat().filter((cell) => !cell.isMine && !cell.isRevealed).length;
@@ -161,6 +189,8 @@ export const Minesweeper: React.FC = () => {
     toggleFlag(x, y);
   };
 
+  const FaceIcon = gameOver ? (win ? PartyPopper : Skull) : Smile;
+
   return (
     <div
       style={{
@@ -175,88 +205,86 @@ export const Minesweeper: React.FC = () => {
         userSelect: 'none',
       }}
     >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: '21rem',
-          display: 'grid',
-          gridTemplateColumns: '1fr auto 1fr',
-          alignItems: 'center',
-          gap: SPACE[2],
-          padding: `${SPACE[2]} ${SPACE[3]}`,
-          border: `1px solid ${COLOR.bg.border}`,
-          background: COLOR.bg.surface,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[2] }}>
-          <Flag size={12} color={COLOR.semantic.down} />
-          <Text size="sm" color="primary" weight="bold">{String(flagsRemaining)}</Text>
+      <Frame variant="window" style={{ display: 'flex', flexDirection: 'column', gap: SPACE[3], padding: SPACE[3], width: '100%', maxWidth: '21rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: SPACE[2] }}>
+          <Frame variant="field" style={{ display: 'flex', alignItems: 'center', gap: SPACE[1], padding: `${SPACE[1]} ${SPACE[2]}`, justifySelf: 'start' }}>
+            <Flag size={12} color={COLOR.semantic.down} strokeWidth={2} />
+            <span style={{ fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm, fontWeight: 700, color: COLOR.semantic.down }}>
+              {String(Math.max(0, flagsRemaining)).padStart(2, '0')}
+            </span>
+          </Frame>
+
+          <R95Button square size="md" onClick={resetGame} title="New game">
+            <FaceIcon size={16} strokeWidth={2} />
+          </R95Button>
+
+          <Frame variant="field" style={{ display: 'flex', alignItems: 'center', gap: SPACE[1], padding: `${SPACE[1]} ${SPACE[2]}`, justifySelf: 'end' }}>
+            <Clock size={12} color={COLOR.text.secondary} strokeWidth={2} />
+            <span style={{ fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm, fontWeight: 700, color: COLOR.text.primary }}>
+              {String(elapsed).padStart(3, '0')}
+            </span>
+          </Frame>
         </div>
 
-        <Button variant={isFlagMode ? 'accent' : 'ghost'} size="xs" onClick={() => setIsFlagMode((prev) => !prev)}>
+        <R95Button variant="thin" fullWidth active={isFlagMode} onClick={() => setIsFlagMode((prev) => !prev)}>
           <Shield size={12} style={{ marginRight: SPACE[2] }} />
           {isFlagMode ? 'Flag mode' : 'Reveal mode'}
-        </Button>
+        </R95Button>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Button variant="ghost" size="xs" onClick={resetGame}>
-            <RefreshCw size={12} />
-          </Button>
-        </div>
-      </div>
+        <Frame
+          variant="field"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: `repeat(${GRID_SIZE}, ${CELL_SIZE}px)`,
+            gap: '2px',
+            padding: SPACE[2],
+            justifySelf: 'center',
+          }}
+        >
+          {grid.map((row, x) =>
+            row.map((cell, y) => {
+              if (cell.isRevealed) {
+                return (
+                  <Frame
+                    key={`${x}-${y}`}
+                    variant="field"
+                    style={{ width: CELL_SIZE, height: CELL_SIZE, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}
+                  >
+                    {cell.isMine ? (
+                      <Bomb size={14} color={COLOR.semantic.down} strokeWidth={2} />
+                    ) : cell.neighborCount > 0 ? (
+                      <span
+                        style={{
+                          fontFamily: TYPE.family.mono,
+                          fontSize: TYPE.size.sm,
+                          fontWeight: 700,
+                          color: NUMBER_COLOR[cell.neighborCount] ?? COLOR.text.secondary,
+                        }}
+                      >
+                        {cell.neighborCount}
+                      </span>
+                    ) : null}
+                  </Frame>
+                );
+              }
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: `repeat(${GRID_SIZE}, 1.9rem)`,
-          gap: '2px',
-          padding: SPACE[2],
-          border: `1px solid ${COLOR.bg.border}`,
-          background: COLOR.bg.surface,
-        }}
-      >
-        {grid.map((row, x) =>
-          row.map((cell, y) => {
-            const revealedStyle: React.CSSProperties = cell.isMine
-              ? { background: COLOR.semantic.down, color: COLOR.text.inverse, border: `1px solid ${COLOR.semantic.down}` }
-              : { background: COLOR.bg.base, color: COLOR.text.secondary, border: `1px solid ${COLOR.bg.border}` };
-
-            return (
-              <button
-                key={`${x}-${y}`}
-                type="button"
-                onClick={() => handleCellClick(x, y)}
-                onContextMenu={(e) => handleContextMenu(e, x, y)}
-                style={{
-                  width: '1.9rem',
-                  height: '1.9rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontFamily: TYPE.family.mono,
-                  fontSize: TYPE.size.xs,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  padding: 0,
-                  ...(cell.isRevealed ? revealedStyle : {
-                    background: COLOR.bg.elevated,
-                    color: COLOR.text.muted,
-                    border: `1px solid ${COLOR.bg.border}`,
-                  }),
-                }}
-              >
-                {cell.isRevealed ? (
-                  cell.isMine ? <Bomb size={12} strokeWidth={1.8} /> : cell.neighborCount > 0 ? cell.neighborCount : ''
-                ) : cell.isFlagged ? (
-                  <Flag size={11} color={COLOR.semantic.down} strokeWidth={1.8} />
-                ) : (
-                  ''
-                )}
-              </button>
-            );
-          })
-        )}
-      </div>
+              return (
+                <R95Button
+                  key={`${x}-${y}`}
+                  square
+                  size="sm"
+                  disabled={gameOver}
+                  onClick={() => handleCellClick(x, y)}
+                  onContextMenu={(e) => handleContextMenu(e, x, y)}
+                  style={{ padding: 0 }}
+                >
+                  {cell.isFlagged ? <Flag size={12} color={COLOR.semantic.down} strokeWidth={2} /> : null}
+                </R95Button>
+              );
+            })
+          )}
+        </Frame>
+      </Frame>
 
       {gameOver && (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: SPACE[2], textAlign: 'center' }}>
@@ -269,9 +297,11 @@ export const Minesweeper: React.FC = () => {
         </div>
       )}
 
-      <Text size="xs" color="muted" weight="bold" style={{ textAlign: 'center', letterSpacing: TYPE.letterSpacing.wide }}>
-        Click to reveal. Right click or switch modes to place flags.
-      </Text>
+      <Frame variant="status" style={{ width: '100%', maxWidth: '21rem', padding: `${SPACE[1]} ${SPACE[2]}` }}>
+        <Text size="xs" color="muted" weight="bold" style={{ textAlign: 'center', letterSpacing: TYPE.letterSpacing.wide, display: 'block' }}>
+          Click to reveal. Right click or switch modes to place flags.
+        </Text>
+      </Frame>
     </div>
   );
 };
