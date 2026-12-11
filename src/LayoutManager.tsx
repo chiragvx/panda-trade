@@ -54,7 +54,7 @@ import { resolveWidgetPresentation } from './widgets/presentation';
 import { KeyBadge, PanelShell, WidgetPresentationProvider } from './ds';
 
 const VolSurface3DWidget = React.lazy(() => import('./widgets/vol-surface/VolSurface3DWidget').then(m => ({ default: m.VolSurface3DWidget })));
-
+const AtlasWidget = React.lazy(() => import('./widgets/atlas/AtlasWidget'));
 
 interface LayoutManagerProps {
   model: Model;
@@ -83,6 +83,11 @@ const renderWidget = (id: string, node: TabNode) => {
         case 'fundamentals': return <FundamentalsWidget />;
         case 'economic-calendar': return <EconomicCalendar />;
         case 'world-bank-explorer': return <WorldBankExplorer />;
+        case 'nifty-atlas': return (
+            <React.Suspense fallback={null}>
+                <AtlasWidget />
+            </React.Suspense>
+        );
         case 'vol-surface-3d': return (
             <React.Suspense fallback={<div className="h-full w-full bg-black flex items-center justify-center text-[10px] text-muted-foreground">LOADING 3D ENGINE...</div>}>
                 <VolSurface3DWidget />

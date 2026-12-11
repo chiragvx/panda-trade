@@ -92,6 +92,19 @@ export const WIDGET_REGISTRY: Record<string, WidgetConfig> = {
       emptyState: 'canvas',
     }),
   },
+  'nifty-atlas': {
+    id: 'nifty-atlas',
+    displayName: 'Nifty 100 Atlas',
+    icon: 'Map',
+    shortcut: '',
+    singleton: true,
+    category: 'Market Data',
+    presentation: createWidgetPresentation('canvas', {
+      header: { mode: 'minimal', icon: 'show', logo: 'hide', subtitle: 'show', actions: 'minimal' },
+      branding: { iconKey: 'Map', tone: 'accent' },
+      emptyState: 'canvas',
+    }),
+  },
   chart: {
     id: 'chart',
     displayName: 'Chart',

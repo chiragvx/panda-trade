@@ -26,7 +26,11 @@ export const CASUAL_LAYOUT: IJsonModel = {
           {
             type: "tabset",
             weight: 64,
-            children: [{ type: "tab", name: "Main Chart", component: "chart" }]
+            selected: 0,
+            children: [
+              { type: "tab", name: "Main Chart", component: "chart" },
+              { type: "tab", name: "Nifty 100 Atlas", component: "nifty-atlas" }
+            ]
           },
           {
             type: "tabset",

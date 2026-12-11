@@ -7,7 +7,7 @@ import { useUpstoxStore } from '../../store/useUpstoxStore';
 import { WidgetDropdown } from '../WidgetDropdown/WidgetDropdown';
 import { COLOR, LAYOUT, MetricWrapper, StatusWrapper, Text, TYPE, Z } from '../../ds';
 import { Change } from '../../ds/components/Change';
-import { Clock3, MonitorCog, MoreHorizontal, Plus, RotateCcw, Save, Settings, ShieldAlert } from 'lucide-react';
+import { Clock3, Map as MapIcon, MonitorCog, MoreHorizontal, Plus, RotateCcw, Save, Settings, ShieldAlert } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import logoSvg from '../../../svg/Pandatrade.svg';
 import { useContextMenuStore } from '../../store/useContextMenuStore';
@@ -249,6 +249,18 @@ export const TopBar: React.FC<TopBarProps> = ({ model }) => {
           </div>
 
           <Separator orientation="vertical" size={24} />
+
+          {/* Atlas */}
+          <Button
+            variant="thin"
+            size="sm"
+            onClick={() => (window as any).targetWidget?.('nifty-atlas', 'Nifty 100 Atlas')}
+            title="Nifty 100 Atlas"
+            style={{ display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap', flexShrink: 0 }}
+          >
+            <MapIcon size={11} />
+            Atlas
+          </Button>
 
           {/* Widgets */}
           <div ref={widgetBtnRef as React.RefObject<HTMLDivElement>} style={{ position: 'relative', flexShrink: 0 }}>
