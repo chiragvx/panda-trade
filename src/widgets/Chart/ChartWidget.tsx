@@ -53,7 +53,7 @@ const RANGE_PRESETS: RangePreset[] = [
   { label: '6M',  range: '6M',  interval: 'day',      days: 180 },
   { label: 'YTD', range: 'YTD', interval: 'day',      days: 0 },
   { label: '1Y',  range: '1Y',  interval: 'day',      days: 365 },
-  { label: '5Y',  range: '5Y',  interval: 'day',      days: 1825 },
+  { label: '5Y',  range: '5Y',  interval: 'month',     days: 1825 },
   { label: 'Max', range: 'MAX', interval: 'month',    days: 4380 },
 ];
 

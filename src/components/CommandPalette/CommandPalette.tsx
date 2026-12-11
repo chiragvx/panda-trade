@@ -327,7 +327,7 @@ export const CommandPalette: React.FC = () => {
                                     textOverflow: 'ellipsis',
                                   }}
                                 >
-                                  {s.exchange} • {s.instrument_key || '--'}
+                                  {s.exchange}
                                 </span>
                               </div>
                             </div>

@@ -39,9 +39,9 @@ const WINDOW_TITLES: Record<DesktopWindowId, string> = {
 // dragging exists: nudge whatever's in your way instead of the layout trying to pre-avoid it.
 const WINDOW_LAYOUT: Record<DesktopWindowId, React.CSSProperties> = {
   wizard: { top: '5%', left: '3%', width: 'clamp(20rem, 28vw, 26rem)' },
-  preview: { top: '5%', left: '55%', width: 'clamp(16rem, 24vw, 21rem)' },
-  workflow: { top: '62%', left: '3%', width: 'clamp(20rem, 28vw, 26rem)' },
-  cta: { top: '68%', left: '55%', width: 'clamp(16rem, 24vw, 21rem)' },
+  preview: { top: '5%', left: '36%', width: 'clamp(18rem, 32vw, 34rem)' },
+  workflow: { top: '5%', left: '72%', width: 'clamp(16rem, 25vw, 24rem)' },
+  cta: { top: '64%', left: '36%', width: 'clamp(18rem, 32vw, 34rem)' },
 };
 
 const DESKTOP_BREAKPOINT = '(min-width: 1024px)';
@@ -321,7 +321,7 @@ const WizardContent: React.FC<{ navigate: (path: string) => void }> = ({ navigat
         color: COLOR.text.primary,
       }}
     >
-      Upstox API trading terminal.
+      Indian markets on one screen.
     </h1>
 
     <p
@@ -334,7 +334,7 @@ const WizardContent: React.FC<{ navigate: (path: string) => void }> = ({ navigat
         maxWidth: '34rem',
       }}
     >
-      PandaTrade is a desktop-first trading terminal for Indian markets with Upstox API connectivity, live watchlists, charting, options chain workflows, and fast access to orders, positions, and holdings.
+      See live prices, charts, company figures and your own portfolio in one place, using your Upstox account.
     </p>
 
     <div style={{ display: 'flex', gap: SPACE[3], flexWrap: 'wrap', marginBottom: SPACE[5] }}>
@@ -346,16 +346,16 @@ const WizardContent: React.FC<{ navigate: (path: string) => void }> = ({ navigat
       </Button>
     </div>
 
-    <GroupBox label="System status">
+    <GroupBox label="What you get">
       <div style={{ display: 'flex', flexDirection: 'column', gap: SPACE[3] }}>
-        <StatusRow label="Broker connectivity" value="Upstox API login + session flow" />
-        <StatusRow label="Workspace" value="Watchlist, chart, orders, positions, holdings" />
-        <StatusRow label="Market tools" value="Options chain, symbol search, terminal widgets" />
+        <StatusRow label="Login" value="Your own Upstox account" />
+        <StatusRow label="Portfolio" value="Holdings, positions, orders" />
+        <StatusRow label="Market tools" value="Nifty 100 Atlas, option chain, screeners" />
         <Separator />
         <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[2] }}>
           <span style={{ width: 8, height: 8, background: COLOR.semantic.up, display: 'inline-block' }} />
           <span style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.bold, color: COLOR.semantic.up }}>
-            Desktop-first trading workflow — Live
+            Works on phones too
           </span>
         </div>
       </div>
@@ -382,7 +382,7 @@ const WorkflowContent: React.FC<{ compact?: boolean }> = ({ compact = false }) =
       className={compact ? undefined : 'feature-grid'}
       style={{ display: 'grid', gridTemplateColumns: `repeat(${compact ? 2 : 3}, minmax(0, 1fr))`, gap: compact ? SPACE[3] : SPACE[4] }}
     >
-      <FeatureCard icon={<Zap size={20} color={COLOR.semantic.info} />} title="Upstox API Login" desc="Authenticate your Upstox API session from the terminal and move straight into live market workflows." />
+      <FeatureCard icon={<Zap size={20} color={COLOR.semantic.info} />} title="Upstox API Login" desc="Log in once a day with your own Upstox account." />
       <FeatureCard icon={<Anchor size={20} color={COLOR.semantic.warning} />} title="Live Watchlists" desc="Track Indian market symbols with hover actions, fast navigation, and compact quote density." />
       <FeatureCard icon={<Activity size={20} color={COLOR.semantic.down} />} title="Chart + Options Chain" desc="Review price action and options chain data inside the same Upstox trading workspace." />
       <FeatureCard icon={<Command size={20} color={COLOR.text.primary} />} title="Orders + Positions" desc="Keep orders, positions, and holdings grouped together for account monitoring and quick review." />
@@ -394,7 +394,7 @@ const WorkflowContent: React.FC<{ compact?: boolean }> = ({ compact = false }) =
   return (
     <>
       <p style={{ fontSize: TYPE.size.sm, color: COLOR.text.secondary, margin: `0 0 ${compact ? SPACE[3] : SPACE[5]} 0`, maxWidth: '46rem' }}>
-        A single desktop trading surface for market monitoring, chart analysis, and account actions in Indian markets.
+        Prices, charts and your portfolio, side by side.
       </p>
       {/* ScrollView's inner content div is height:100% — that only resolves against a definite
           parent height, so this MUST be `height`, not `maxHeight` (which leaves nothing to

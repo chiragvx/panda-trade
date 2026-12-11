@@ -213,6 +213,7 @@ export const KLineChart: React.FC<KLineChartProps> = ({
   const theme = getTheme(themeName);
 
   ensureExternalLineIndicator();
+  const fittedRef = useRef('');
   const intervalRef = useRef(interval);
   intervalRef.current = interval;
 
@@ -281,7 +282,22 @@ export const KLineChart: React.FC<KLineChartProps> = ({
       close: d.close,
       volume: d.volume,
     }));
-    chartRef.current?.resetData();
+    const chart = chartRef.current;
+    if (!chart) return;
+    chart.resetData();
+    // Show the whole period that was asked for. Only when the period itself changes, so a
+    // refresh never undoes someone's own zoom.
+    const bars = klineDataRef.current;
+    const fit = bars.length ? `${range}|${interval}|${bars[0].timestamp}` : '';
+    if (!fit || fit === fittedRef.current) return;
+    fittedRef.current = fit;
+    const width = chart.getSize('candle_pane', 'main')?.width ?? 0;
+    if (width > 100) {
+      chart.setBarSpace(Math.min(24, Math.max(1, (width - 40) / bars.length)));
+      chart.setOffsetRightDistance(20);
+      chart.scrollToRealTime();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
   // ── Keep the chart's period in step with the selected interval ─────────────────────
