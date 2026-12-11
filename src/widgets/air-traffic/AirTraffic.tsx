@@ -415,8 +415,8 @@ const AirTraffic: React.FC = () => {
       <WidgetShell>
         <EmptyState
           icon={<Radar size={48} strokeWidth={1} />}
-          message="CONFIG_REQUIRED"
-          subMessage="Please provide an AeroAPI key in settings to enable global airspace surveillance."
+          message="Not set up"
+          subMessage="Add a FlightAware key under Menu → Connections to see live flights."
         />
       </WidgetShell>
     );
@@ -426,7 +426,7 @@ const AirTraffic: React.FC = () => {
     <WidgetShell>
       <WidgetShell.Toolbar>
         <WidgetShell.Toolbar.Left>
-          <Text size="xs" weight="black" style={{ letterSpacing: TYPE.letterSpacing.caps }}>AIR TRAFFIC</Text>
+          <Text size="xs" weight="black" style={{ letterSpacing: TYPE.letterSpacing.caps }}>Flights</Text>
         </WidgetShell.Toolbar.Left>
         <WidgetShell.Toolbar.Right>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -541,14 +541,14 @@ const AirTraffic: React.FC = () => {
           {/* Flight list */}
           <ScrollView shadow style={{ flex: 1, minHeight: 0 }}>
             {error ? (
-              <EmptyState icon={<ShieldAlert size={48} color={COLOR.semantic.down} strokeWidth={1} />} message="API_REJECTION" subMessage={error} />
+              <EmptyState icon={<ShieldAlert size={48} color={COLOR.semantic.down} strokeWidth={1} />} message="Couldn't load flights" subMessage={error} />
             ) : loading && flights.length === 0 ? (
               <div style={{ padding: '60px 20px', textAlign: 'center', opacity: 0.5, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                 <Hourglass size={24} style={{ marginBottom: '12px' }} />
-                <Text size="xs" weight="black">ACQUIRING_DATA...</Text>
+                <Text size="xs" weight="black">Loading…</Text>
               </div>
             ) : filteredFlights.length === 0 ? (
-              <EmptyState icon={<Radar size={48} strokeWidth={1} />} message="NO_CONTACTS" subMessage="Scanning airspace for live transponder signals in this region." />
+              <EmptyState icon={<Radar size={48} strokeWidth={1} />} message="No flights here" subMessage="Move or zoom out the map." />
             ) : (
               filteredFlights.map(f => (
                 <FlightRow key={f.fa_flight_id} flight={f} active={selectedFlight?.fa_flight_id === f.fa_flight_id} onClick={() => setSelectedFlight(f)} />

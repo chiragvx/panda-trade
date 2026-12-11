@@ -10,7 +10,7 @@ import { Toolbar } from '../../ds/components/Toolbar';
 import { Select } from '../../ds/components/Select';
 import { SegmentedControl } from '../../ds/components/SegmentedControl';
 import { useUpstoxStore } from '../../store/useUpstoxStore';
-import { getDisplayTicker } from '../../utils/liveSymbols';
+import { buildSymbolFromFeed, getDisplayTicker } from '../../utils/liveSymbols';
 import { upstoxSearch, UpstoxSearchResult } from '../../services/upstoxSearch';
 import { BarChart2, LineChart, X, Trash2, Eye, EyeOff, Search, Plus } from 'lucide-react';
 import { KLineChart } from './KLineChart';
@@ -94,6 +94,7 @@ const SymbolSearchInput: React.FC<SymbolSearchInputProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<UpstoxSearchResult[]>([]);
+  const [done, setDone] = useState('');
   const localRef = useRef<HTMLInputElement>(null);
   const ref = inputRef || localRef;
 
@@ -102,8 +103,10 @@ const SymbolSearchInput: React.FC<SymbolSearchInputProps> = ({
   useEffect(() => {
     if (query.length < 2) { setResults([]); return; }
     const t = setTimeout(async () => {
-      if (!accessToken) return;
-      try { setResults(await upstoxSearch.searchSymbols(accessToken, query)); } catch {}
+      if (accessToken) {
+        try { setResults(await upstoxSearch.searchSymbols(accessToken, query)); } catch { setResults([]); }
+      }
+      setDone(query);
     }, 250);
     return () => clearTimeout(t);
   }, [query, accessToken]);
@@ -115,7 +118,7 @@ const SymbolSearchInput: React.FC<SymbolSearchInputProps> = ({
         ref={ref}
         value={query}
         onChange={e => setQuery(e.target.value)}
-        onKeyDown={e => { if (e.key === 'Escape') { onClose(); } }}
+        onKeyDown={e => { if (e.key === 'Escape') onClose(); if (e.key === 'Enter' && results[0]) { onSelect(results[0]); onClose(); } }}
         placeholder={placeholder}
         style={{ fontFamily: TYPE.family.mono, fontSize: TYPE.size.xs, width: '150px', flexShrink: 0 }}
       />
@@ -123,6 +126,9 @@ const SymbolSearchInput: React.FC<SymbolSearchInputProps> = ({
         <button onClick={() => setQuery('')} aria-label="Clear search" style={{ border: 'none', background: 'transparent', color: COLOR.text.muted, cursor: 'pointer', padding: 0, lineHeight: 1, flexShrink: 0 }}>
           <X size={10} />
         </button>
+      )}
+      {query.length >= 2 && results.length === 0 && done === query && (
+        <Frame variant="window" shadow style={{ position: 'absolute', top: '100%', left: 0, padding: '8px 12px', zIndex: 300, fontSize: TYPE.size.xs }}>{accessToken ? 'Nothing found' : 'Connect Upstox to search'}</Frame>
       )}
       {results.length > 0 && (
         <MenuList fullWidth shadow style={{ position: 'absolute', top: '100%', left: 0, minWidth: '260px', maxHeight: '280px', overflowY: 'auto', zIndex: 300 }}>
@@ -327,7 +333,7 @@ const SeriesLegend: React.FC<SeriesLegendProps> = ({
 // ── Main ChartWidget ──────────────────────────────────────────────────────────
 export const ChartWidget: React.FC = () => {
   const { prices, setInstrumentMeta, accessToken } = useUpstoxStore();
-  const { selectedSymbol } = useSelectionStore();
+  const { selectedSymbol, setSelectedSymbol } = useSelectionStore();
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(false);
@@ -346,6 +352,7 @@ export const ChartWidget: React.FC = () => {
 
   // Primary inline search (toolbar)
   const [primarySearchActive, setPrimarySearchActive] = useState(false);
+  const [searchMode, setSearchMode] = useState<'change' | 'compare'>('change');
 
   // ─── computed ────────────────────────────────────────────────────────────────
 
@@ -395,6 +402,8 @@ export const ChartWidget: React.FC = () => {
       ...prev.slice(1),
     ]);
     setInstrumentMeta({ [res.instrumentKey]: { ticker: res.ticker, name: res.name, exchange: res.exchange } });
+    // Keep the order ticket and everything else on the same stock as the chart.
+    setSelectedSymbol(buildSymbolFromFeed(res.instrumentKey, prices[res.instrumentKey], { ticker: res.ticker, name: res.name, exchange: res.exchange } as any));
     setPrimarySearchActive(false);
   };
 
@@ -564,28 +573,30 @@ export const ChartWidget: React.FC = () => {
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: COLOR.bg.canvas, overflow: 'hidden' }}>
 
       {/* ── Toolbar ─────────────────────────────────────────────────────────── */}
-      <Toolbar stretch>
+      <Toolbar stretch style={{ height: 'auto', flexWrap: 'wrap', rowGap: 2, alignItems: 'center' }}>
 
-        {/* Symbol search — adds to compare list */}
-        <div style={{ position: 'relative', height: '100%', display: 'flex', alignItems: 'center', borderRight: BORDER.standard, flexShrink: 0 }}>
+        {/* Symbol search */}
+        <div style={{ position: 'relative', height: '30px', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
           {primarySearchActive ? (
             <>
               <div onClick={() => setPrimarySearchActive(false)} style={{ position: 'fixed', inset: 0, zIndex: 98 }} />
               <div style={{ position: 'relative', zIndex: 99, padding: `0 ${LAYOUT.cellPadH}` }}>
                 <SymbolSearchInput
-                  placeholder="Add symbol..."
-                  onSelect={res => { addCompare(res); setPrimarySearchActive(false); }}
+                  key={searchMode}
+                  placeholder={searchMode === 'change' ? 'Show another stock' : 'Compare with'}
+                  onSelect={res => { (searchMode === 'change' ? changePrimary : addCompare)(res); setPrimarySearchActive(false); }}
                   onClose={() => setPrimarySearchActive(false)}
                   accessToken={accessToken}
                 />
               </div>
             </>
           ) : (
+            <>
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setPrimarySearchActive(true)}
-              title="Add symbol to compare"
+              onClick={() => { setSearchMode('change'); setPrimarySearchActive(true); }}
+              title="Show another stock"
               style={{ display: 'inline-flex', alignItems: 'center', gap: SPACE[2] }}
             >
               <Search size={11} style={{ color: COLOR.text.muted, flexShrink: 0 }} />
@@ -599,6 +610,10 @@ export const ChartWidget: React.FC = () => {
                 <Change value={liveChangePct} format="percent" size="sm" />
               </>}
             </Button>
+            <Button variant="ghost" size="sm" onClick={() => { setSearchMode('compare'); setPrimarySearchActive(true); }} title="Compare with another stock" style={{ display: 'inline-flex', alignItems: 'center', gap: SPACE[1] }}>
+              <Plus size={11} /> Compare
+            </Button>
+            </>
           )}
         </div>
 
@@ -611,10 +626,10 @@ export const ChartWidget: React.FC = () => {
             if (preset) handlePresetChange(preset);
           }}
           size="xs"
-          style={{ padding: `0 ${LAYOUT.cellPadH}` }}
+          style={{ padding: `0 ${LAYOUT.cellPadH}`, alignItems: 'center', flexWrap: 'wrap' }}
         />
 
-        <Divider orientation="vertical" />
+        <Divider orientation="vertical" length="26px" />
 
         {/* Interval dropdown */}
         <div style={{ width: '5.5rem', flexShrink: 0 }}>
@@ -625,7 +640,7 @@ export const ChartWidget: React.FC = () => {
           </Select>
         </div>
 
-        <Divider orientation="vertical" />
+        <Divider orientation="vertical" length="26px" />
 
         {/* Chart type */}
         <R95Button variant="thin" active={chartType === 'candle'} onClick={() => setChartType('candle')} title="Candlestick" aria-label="Candlestick chart" size="sm" square style={{ color: chartType === 'candle' ? COLOR.semantic.info : COLOR.text.muted }}>
@@ -635,10 +650,10 @@ export const ChartWidget: React.FC = () => {
           <LineChart size={12} />
         </R95Button>
 
-        <Divider orientation="vertical" />
+        <Divider orientation="vertical" length="26px" />
 
         {/* Indicators */}
-        <div style={{ position: 'relative', height: '100%', display: 'flex', alignItems: 'center' }}>
+        <div style={{ position: 'relative', height: '30px', display: 'flex', alignItems: 'center' }}>
           <Button
             variant="ghost"
             size="sm"
@@ -702,7 +717,7 @@ export const ChartWidget: React.FC = () => {
                 </div>
               )}
               {/* Floating series legend */}
-              <SeriesLegend
+              {isComparing && <SeriesLegend
                 compareSymbols={compareSymbols}
                 legendData={legendData}
                 currentPrice={currentPrice}
@@ -713,7 +728,7 @@ export const ChartWidget: React.FC = () => {
                 onAddCompare={addCompare}
                 onRemoveCompare={removeCompare}
                 onToggleHidden={toggleHidden}
-              />
+              />}
             </div>
 
             {/* Normalized legend strip */}
@@ -725,7 +740,7 @@ export const ChartWidget: React.FC = () => {
               }}>
                 {startDate && (
                   <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontFamily: TYPE.family.mono, fontWeight: TYPE.weight.bold, letterSpacing: TYPE.letterSpacing.wide, whiteSpace: 'nowrap', marginRight: SPACE[2] }}>
-                    Normalized as of {startDate}
+                    Change since {startDate}
                   </span>
                 )}
                 {legendData.map(s => (
@@ -734,7 +749,7 @@ export const ChartWidget: React.FC = () => {
                     <span style={{ fontSize: TYPE.size.xs, fontFamily: TYPE.family.mono, fontWeight: TYPE.weight.black, color: s.color }}>{s.label}</span>
                     {s.pctChange !== null && (
                       <span style={{ fontSize: TYPE.size.xs, fontFamily: TYPE.family.mono, fontWeight: TYPE.weight.bold, color: s.pctChange >= 0 ? COLOR.semantic.up : COLOR.semantic.down }}>
-                        {s.pctChange >= 0 ? '+' : ''}{s.pctChange.toFixed(3)}
+                        {s.pctChange >= 0 ? '+' : ''}{s.pctChange.toFixed(2)}%
                       </span>
                     )}
                   </span>

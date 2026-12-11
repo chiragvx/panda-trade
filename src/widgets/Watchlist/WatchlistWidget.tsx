@@ -156,8 +156,8 @@ export const WatchlistWidget: React.FC = () => {
   const columns = [
     {
       key: 'SYMBOL',
-      label: 'SYMBOL',
-      width: 128,
+      label: 'Symbol',
+      width: 100,
       sortable: true,
       render: (_: any, symbol: SymbolData, idx: number) => {
         const displaySymbol = getDisplayTicker({
@@ -168,41 +168,41 @@ export const WatchlistWidget: React.FC = () => {
         });
         return (
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', overflow: 'hidden', position: 'relative', width: '100%', height: '100%' }}>
-            <Text weight="bold" size="sm" color="primary" block ellipsis style={{ maxWidth: '120px' }}>
+            <Text preserveCase weight="bold" size="sm" color="primary" block ellipsis style={{ maxWidth: '110px' }}>
                 {displaySymbol}
             </Text>
-            <Badge label={symbol.exchange} variant={symbol.exchange === 'NSE' ? 'exchange-nse' : 'exchange-bse'} />
+            {symbol.exchange !== 'NSE' && <Badge label={symbol.exchange} variant="exchange-bse" />}
           </div>
         );
       }
     },
     {
       key: 'LTP',
-      label: 'LTP',
-      width: 90,
+      label: 'Price',
+      width: 76,
       align: 'right' as const,
       sortable: true,
       render: (_: any, symbol: SymbolData) => <PriceCell symbol={symbol} />
     },
     {
-      key: 'change',
-      label: 'CHG',
-      width: 80,
-      align: 'right' as const,
-      sortable: true,
-      render: (_: any, s: SymbolData) => s.ltp ? <Change value={s.change || 0} format="absolute" size="xs" weight="medium" /> : <Text size="xs" color="muted">—</Text>
-    },
-    {
       key: 'changePct',
-      label: '%CHG',
-      width: 80,
+      label: 'Chg %',
+      width: 64,
       align: 'right' as const,
       sortable: true,
       render: (val: any, s: SymbolData) => s.ltp ? <Change value={val || 0} format="percent" size="sm" weight="medium" /> : <Text size="xs" color="muted">—</Text>
     },
     {
+      key: 'change',
+      label: 'Change',
+      width: 64,
+      align: 'right' as const,
+      sortable: true,
+      render: (_: any, s: SymbolData) => s.ltp ? <Change value={s.change || 0} format="absolute" size="xs" weight="medium" /> : <Text size="xs" color="muted">—</Text>
+    },
+    {
       key: 'volume',
-      label: 'VOLUME',
+      label: 'Volume',
       width: 90,
       align: 'right' as const,
       sortable: true,
@@ -211,13 +211,12 @@ export const WatchlistWidget: React.FC = () => {
     {
         key: 'actions',
         label: '',
-        width: 140,
+        overlay: true,
         render: (_: any, symbol: SymbolData, idx: number) => (
             <HoverActions 
                 isVisible={hoveredIndex === idx}
                 onBuy={symbol.instrument_key?.includes('_INDEX') ? undefined : () => { setSelectedSymbol(symbol); setTimeout(() => openOrderModal('BUY'), 0); }}
                 onSell={symbol.instrument_key?.includes('_INDEX') ? undefined : () => { setSelectedSymbol(symbol); setTimeout(() => openOrderModal('SELL'), 0); }}
-                onInfo={() => { setSelectedSymbol(symbol); (window as any).targetWidget?.('fundamentals'); }}
                 onChart={() => { 
                     setSelectedSymbol(symbol); 
                     (window as any).targetWidget?.('chart'); 

@@ -128,8 +128,8 @@ const FireMap: React.FC = () => {
             <WidgetShell>
                 <EmptyState
                     icon={<Flame size={48} strokeWidth={1} />}
-                    message="CONFIG_REQUIRED"
-                    subMessage="NASA FIRMS Map Key is required for thermal anomaly detection."
+                    message="Not set up"
+                    subMessage="Add a free NASA key under Menu → Connections to see fires."
                 />
             </WidgetShell>
         );
@@ -139,7 +139,7 @@ const FireMap: React.FC = () => {
         <WidgetShell>
             <WidgetShell.Toolbar>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1 }}>
-                    <Text size="xs" weight="black" style={{ letterSpacing: TYPE.letterSpacing.caps }}>THERMAL FIRE MAP</Text>
+                    <Text size="xs" weight="black" style={{ letterSpacing: TYPE.letterSpacing.caps }}>Fires</Text>
                     <Frame
                         variant="status"
                         style={{
@@ -153,11 +153,11 @@ const FireMap: React.FC = () => {
                             letterSpacing: TYPE.letterSpacing.caps,
                         }}
                     >
-                        <Activity size={10} /> LIVE
+                        <Activity size={10} /> Live
                     </Frame>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <Text family="mono" size="xs" color="muted" weight="black">EXTREME: {stats.extreme}</Text>
+                    <Text family="mono" size="xs" color="muted" weight="black">Strong fires: {stats.extreme}</Text>
                     <Button size="sm" square onClick={() => fetchFires(true)} title="Refresh">
                         <RefreshCw size={12} className={loading ? 'spin' : ''} />
                     </Button>
@@ -166,14 +166,14 @@ const FireMap: React.FC = () => {
 
             <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
                 {/* Control Panel */}
-                <div style={{ width: '280px', borderRight: BORDER.standard, background: COLOR.bg.surface, display: 'flex', flexDirection: 'column' }}>
+                <div style={{ width: 'min(280px, 45%)', flexShrink: 0, borderRight: BORDER.standard, background: COLOR.bg.surface, display: 'flex', flexDirection: 'column' }}>
                     <div style={{ padding: '16px', borderBottom: BORDER.standard, background: COLOR.bg.elevated }}>
                         <div style={{ position: 'relative', display: 'flex', alignItems: 'center', marginBottom: '20px' }}>
                             <Search size={14} color={COLOR.text.muted} style={{ position: 'absolute', left: '8px', zIndex: 1, pointerEvents: 'none' }} />
                             <TextInput
                                 value={searchQuery}
                                 onChange={e => setSearchQuery(e.target.value)}
-                                placeholder="LOCATE_COORDS..."
+                                placeholder="Find a place"
                                 fullWidth
                                 style={{ paddingLeft: '22px', fontSize: TYPE.size.xs, fontWeight: TYPE.weight.bold, fontFamily: TYPE.family.mono }}
                             />
@@ -181,7 +181,7 @@ const FireMap: React.FC = () => {
 
                         <div style={{ marginBottom: '16px' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                                <label style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black, color: COLOR.text.muted, letterSpacing: TYPE.letterSpacing.caps }}>SCAN_THRESHOLD</label>
+                                <label style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black, color: COLOR.text.muted, letterSpacing: TYPE.letterSpacing.caps }}>Fire strength</label>
                                 <span style={{ fontSize: TYPE.size.xs, color: COLOR.semantic.down, fontWeight: TYPE.weight.black, fontFamily: TYPE.family.mono }}>{frpThreshold}MW+</span>
                             </div>
                             <Slider
@@ -191,14 +191,14 @@ const FireMap: React.FC = () => {
                                 onChange={setFrpThreshold}
                             />
                             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: TYPE.size.xs, color: COLOR.text.muted, marginTop: '4px', fontWeight: TYPE.weight.bold }}>
-                                <span>FILTER_OFF</span>
-                                <span>INFERNO_ONLY</span>
+                                <span>All</span>
+                                <span>Strongest</span>
                             </div>
                         </div>
 
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                            <StatBox label="EXTREME" value={stats.extreme} color={COLOR.semantic.down} />
-                            <StatBox label="FILTERED" value={filteredFires.length} color={COLOR.semantic.warning} />
+                            <StatBox label="Strong" value={stats.extreme} color={COLOR.semantic.down} />
+                            <StatBox label="Shown" value={filteredFires.length} color={COLOR.semantic.warning} />
                         </div>
                     </div>
 
@@ -206,14 +206,14 @@ const FireMap: React.FC = () => {
                         {status === 'ERROR' ? (
                             <EmptyState
                                 icon={<ShieldAlert size={48} color={COLOR.semantic.down} strokeWidth={1} />}
-                                message="API_REJECTION"
-                                subMessage="NASA FIRMS servers are currently unresponsive or rejecting the request."
+                                message="Couldn't load fires"
+                                subMessage="NASA didn't answer. Check the key, or try again shortly."
                             />
                         ) : filteredFires.length === 0 ? (
                             <EmptyState
                                 icon={<Flame size={48} strokeWidth={1} />}
-                                message="NO_ANOMALIES"
-                                subMessage="No thermal anomalies detected at the current threshold."
+                                message="No fires found"
+                                subMessage="Move the slider left to include smaller fires."
                             />
                         ) : (
                             filteredFires.slice(0, 50).map((f, i) => (
@@ -306,23 +306,23 @@ const FirePopup: React.FC<{ fire: FirePoint }> = ({ fire }) => (
     <Frame variant="window" shadow style={{ minWidth: '260px', padding: '10px', fontSize: TYPE.size.xs }}>
         <div style={{ borderBottom: BORDER.standard, paddingBottom: '6px', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Flame size={14} color={getFireColor(fire.frp)} />
-            <div style={{ fontWeight: TYPE.weight.black, letterSpacing: TYPE.letterSpacing.caps }}>THERMAL_SCAN_REPORT</div>
+            <div style={{ fontWeight: TYPE.weight.black, letterSpacing: TYPE.letterSpacing.caps }}>Fire</div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
             <div>
-                <div style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.black, letterSpacing: TYPE.letterSpacing.caps }}>RADIATIVE_POWER</div>
+                <div style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.black, letterSpacing: TYPE.letterSpacing.caps }}>Strength</div>
                 <div style={{ fontWeight: TYPE.weight.black, fontSize: '12px', color: getFireColor(fire.frp), fontFamily: TYPE.family.mono }}>{fire.frp} MW</div>
             </div>
             <div>
-                <div style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.black, letterSpacing: TYPE.letterSpacing.caps }}>SAT_BRIGHTNESS</div>
+                <div style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.black, letterSpacing: TYPE.letterSpacing.caps }}>Brightness</div>
                 <div style={{ fontWeight: TYPE.weight.black, fontFamily: TYPE.family.mono }}>{fire.bright_ti4} K</div>
             </div>
             <div>
-                <div style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.black, letterSpacing: TYPE.letterSpacing.caps }}>ACQ_TIME</div>
+                <div style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.black, letterSpacing: TYPE.letterSpacing.caps }}>Seen at</div>
                 <div style={{ fontWeight: TYPE.weight.black, fontFamily: TYPE.family.mono }}>{fire.acq_date} {fire.acq_time}</div>
             </div>
             <div>
-                <div style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.black, letterSpacing: TYPE.letterSpacing.caps }}>LAT/LON</div>
+                <div style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.black, letterSpacing: TYPE.letterSpacing.caps }}>Location</div>
                 <div style={{ fontWeight: TYPE.weight.black, fontFamily: TYPE.family.mono }}>{fire.latitude.toFixed(3)}, {fire.longitude.toFixed(3)}</div>
             </div>
         </div>

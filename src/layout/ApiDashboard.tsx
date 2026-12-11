@@ -123,11 +123,10 @@ export const ApiDashboard: React.FC = () => {
           <BrandLockup
             icon={<Server size={14} />}
             title="Connections"
-            subtitle="Upstox and other data"
           />
         </Toolbar.Left>
         <Toolbar.Right>
-          <Button onClick={() => navigate('/app')}>Back to terminal</Button>
+          <Button onClick={() => navigate('/app')} style={{ whiteSpace: 'nowrap' }}>Back</Button>
           <Button primary onClick={() => setActiveModal('SELECT')} style={{ marginLeft: SPACE[2] }}>
             <Plus size={12} style={{ marginRight: '6px' }} />
             Connect
@@ -135,7 +134,7 @@ export const ApiDashboard: React.FC = () => {
         </Toolbar.Right>
       </Toolbar>
 
-      <div style={{ flex: 1, overflowY: 'auto', padding: SPACE[4] }} className="custom-scrollbar">
+      <div style={{ flex: 1, overflowY: 'auto', padding: 'clamp(4px, 2vw, 16px)' }} className="custom-scrollbar">
         {connections.length === 0 ? (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
             <EmptyState
@@ -150,9 +149,9 @@ export const ApiDashboard: React.FC = () => {
         ) : (
           <GroupBox
             label="Your connections"
-            style={{ width: '100%', maxWidth: '56rem', margin: `${SPACE[2]} auto`, display: 'flex', flexDirection: 'column', gap: SPACE[3] }}
+            style={{ width: '100%', maxWidth: '56rem', boxSizing: 'border-box', margin: `${SPACE[2]} auto`, display: 'flex', flexDirection: 'column', gap: SPACE[3] }}
           >
-            <Text size="xs" color="muted" style={{ fontFamily: 'inherit' }}>
+            <Text size="sm" style={{ fontFamily: 'inherit', color: 'var(--text-on-base)' }}>
               Only Upstox is needed. The rest are optional extras.
             </Text>
             <div style={{ display: 'flex', flexDirection: 'column', gap: SPACE[2] }}>
@@ -240,7 +239,7 @@ const ConnectionCard: React.FC<{
   const tagVariant = conn.status === 'connected' ? 'up' : conn.status === 'pending' ? 'warning' : 'muted';
 
   return (
-    <Frame variant="window" style={{ display: 'flex', alignItems: 'center', gap: SPACE[4], padding: SPACE[4] }}>
+    <Frame variant="window" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: SPACE[3], padding: SPACE[3] }}>
       <div
         style={{
           width: '2.5rem',
@@ -257,7 +256,7 @@ const ConnectionCard: React.FC<{
         {conn.icon}
       </div>
 
-      <div style={{ flex: 1, minWidth: 0 }}>
+      <div style={{ flex: '1 1 11rem', minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[2], marginBottom: SPACE[1], flexWrap: 'wrap' }}>
           <Text weight="bold" color="primary" style={{ fontFamily: 'inherit' }}>
             {conn.displayName}
@@ -270,7 +269,7 @@ const ConnectionCard: React.FC<{
       </div>
 
 
-      <div style={{ display: 'flex', gap: SPACE[2], borderLeft: `1px solid ${COLOR.bg.border}`, paddingLeft: SPACE[4], marginLeft: SPACE[2] }}>
+      <div style={{ display: 'flex', gap: SPACE[2], marginLeft: 'auto' }}>
         <Button square size="sm" onClick={onConfig} title="Set up" style={{ width: 'auto', padding: '0 10px' }}>
           {conn.status === 'connected' ? 'Change' : conn.status === 'pending' ? 'Log in' : 'Set up'}
         </Button>

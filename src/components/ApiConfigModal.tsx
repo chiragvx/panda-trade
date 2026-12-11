@@ -160,17 +160,6 @@ export const ApiConfigModal: React.FC<ApiConfigModalProps> = ({ provider, onClos
 
       <WindowContent style={{ flex: 1, minHeight: 0, overflow: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 18rem), 1fr))', gap: SPACE[4], alignContent: 'start' }}>
         <GroupBox label="Setup notes" style={{ display: 'flex', flexDirection: 'column', gap: SPACE[3] }}>
-          <Frame variant="field" style={{ position: 'relative', minHeight: '140px', overflow: 'hidden', display: 'flex', alignItems: 'flex-end' }}>
-            <img
-              src={config.image}
-              alt="API guide"
-              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: 0.35 }}
-              onError={(e) => {
-                (e.currentTarget as HTMLImageElement).style.display = 'none';
-              }}
-            />
-          </Frame>
-
           <p style={{ margin: 0, fontSize: TYPE.size.sm, color: COLOR.text.secondary, lineHeight: TYPE.lineHeight.standard }}>
             {config.guide}
           </p>

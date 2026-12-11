@@ -29,7 +29,7 @@ export const Change: React.FC<ChangeProps> = ({
   const color = isUp ? COLOR.semantic.up : isDown ? COLOR.semantic.down : COLOR.text.muted;
   const arrow = isUp ? '▲' : isDown ? '▼' : '';
   const sign = isUp && showSign ? '+' : '';
-  const abs = Math.abs(value).toFixed(decimals);
+  const abs = Math.abs(value).toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 
   let display = '';
   if (format === 'absolute') display = `${sign}${isDown ? '-' : ''}${abs}`;

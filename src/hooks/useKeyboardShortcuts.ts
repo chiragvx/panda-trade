@@ -1,57 +1,28 @@
 import { useEffect } from 'react';
-import { useGlobalStore } from '../store/globalStore';
 import { useLayoutStore } from '../store/useStore';
 
+/** Shift+B / Shift+S open the order ticket, Space opens the command palette. */
 export const useKeyboardShortcuts = () => {
-  const { activeSymbol, addToWatchlist } = useGlobalStore();
-  const { openOrderModal } = useLayoutStore();
+  const openOrderModal = useLayoutStore((s) => s.openOrderModal);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Don't trigger if typing in an input
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
-        if (e.key === 'Escape') {
-          (e.target as HTMLElement).blur();
-        }
+      const el = e.target as HTMLElement;
+      if (el?.closest?.('input, textarea, select, [contenteditable="true"]')) {
+        if (e.key === 'Escape') el.blur();
         return;
       }
-
-      // Shift + Key shortcuts
-      if (e.shiftKey) {
-        switch (e.key.toUpperCase()) {
-          case 'B':
-            e.preventDefault();
-            openOrderModal('BUY');
-            break;
-          case 'S':
-            e.preventDefault();
-            openOrderModal('SELL');
-            break;
-          case 'A':
-            e.preventDefault();
-            if (activeSymbol) addToWatchlist(activeSymbol);
-            break;
-        }
-      }
-
-      // Single key shortcuts
-      switch (e.key) {
-        case '/':
-          e.preventDefault();
-          // Logic for NL screener could go here
-          break;
-        case ' ':
-          if (e.target === document.body) {
-            e.preventDefault();
-            // Trigger command palette (already handled by existing logic usually, but let's be explicit)
-            const event = new CustomEvent('toggle-command-palette');
-            window.dispatchEvent(event);
-          }
-          break;
+      if (e.ctrlKey || e.metaKey || e.altKey || window.location.pathname !== '/app') return;
+      const key = e.key.toUpperCase();
+      if (e.shiftKey && (key === 'B' || key === 'S')) {
+        e.preventDefault();
+        openOrderModal(key === 'B' ? 'BUY' : 'SELL');
+      } else if ((e.key === ' ' && el === document.body) || e.key === '/') {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent('toggle-command-palette', { detail: e.key === '/' ? '/' : '' }));
       }
     };
-
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeSymbol, addToWatchlist, openOrderModal]);
+  }, [openOrderModal]);
 };

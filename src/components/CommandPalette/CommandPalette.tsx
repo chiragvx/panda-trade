@@ -15,6 +15,8 @@ import {
 import { useSelectionStore, useWatchlistStore } from '../../store/useStore';
 import { useUpstoxStore } from '../../store/useUpstoxStore';
 import { buildSymbolFromFeed } from '../../utils/liveSymbols';
+import { upstoxSearch } from '../../services/upstoxSearch';
+import type { SymbolData } from '../../types';
 import { COLOR, SPACE, TYPE, Z } from '../../ds';
 import { ArrowRight, Search, SlashSquare, TrendingUp, X, Zap } from 'lucide-react';
 import { PaletteCommand, searchCommands } from './commands';
@@ -28,7 +30,23 @@ export const CommandPalette: React.FC = () => {
   const { setSelectedSymbol } = useSelectionStore();
   const navigate = useNavigate();
   const { watchlists } = useWatchlistStore();
-  const { prices, instrumentMeta } = useUpstoxStore();
+  const { prices, instrumentMeta, setInstrumentMeta, accessToken } = useUpstoxStore();
+  const [found, setFound] = useState<SymbolData[]>([]);
+
+  // Anything in the market, not only what's already in a watchlist.
+  useEffect(() => {
+    setFound([]);
+    const q = query.trim();
+    if (!isOpen || !accessToken || q.length < 2 || q.startsWith('/')) return;
+    let stale = false;
+    const timer = setTimeout(async () => {
+      try {
+        const hits = await upstoxSearch.searchSymbols(accessToken, q);
+        if (!stale) setFound(hits.map((h) => buildSymbolFromFeed(h.instrumentKey, undefined, { ticker: h.ticker, name: h.name, exchange: h.exchange } as any)));
+      } catch { /* the watchlist matches still show */ }
+    }, 250);
+    return () => { stale = true; clearTimeout(timer); };
+  }, [query, accessToken, isOpen]);
 
   const symbols = useMemo(() => {
     const allKeys = Array.from(new Set(watchlists.flatMap((w) => w.keys)));
@@ -62,9 +80,11 @@ export const CommandPalette: React.FC = () => {
 
   const filtered = useMemo(() => {
     if (!query) return symbols.slice(0, 10);
-    const q = query.split(' ')[0].toLowerCase();
-    return symbols.filter((s) => s.ticker.toLowerCase().includes(q) || s.name.toLowerCase().includes(q)).slice(0, 10);
-  }, [symbols, query]);
+    const q = query.trim().toLowerCase();
+    const mine = symbols.filter((s) => s.ticker.toLowerCase().includes(q) || s.name.toLowerCase().includes(q));
+    const have = new Set(mine.map((s) => s.instrument_key));
+    return [...mine, ...found.filter((s) => !have.has(s.instrument_key))].slice(0, 12);
+  }, [symbols, query, found]);
 
   const filteredCommands = useMemo(
     () => (isCommandMode ? searchCommands(query.slice(1)) : []),
@@ -82,11 +102,17 @@ export const CommandPalette: React.FC = () => {
         setIsOpen(false);
       }
     };
+    const toggle = (e: Event) => { setQuery((e as CustomEvent).detail || ''); setIsOpen((prev) => !prev); };
     window.addEventListener('keydown', handleKeys);
-    return () => window.removeEventListener('keydown', handleKeys);
+    window.addEventListener('toggle-command-palette', toggle);
+    return () => {
+      window.removeEventListener('keydown', handleKeys);
+      window.removeEventListener('toggle-command-palette', toggle);
+    };
   }, []);
 
   useEffect(() => {
+    if (!isOpen) setQuery('');
     if (isOpen) {
       setTimeout(() => inputRef.current?.focus(), 50);
       setSelectedIndex(0);
@@ -110,7 +136,11 @@ export const CommandPalette: React.FC = () => {
     }
     const selected = filtered[index];
     if (!selected) return;
+    if (selected.instrument_key && !instrumentMeta[selected.instrument_key]) {
+      setInstrumentMeta({ [selected.instrument_key]: { ticker: selected.ticker, name: selected.name, exchange: selected.exchange } } as any);
+    }
     setSelectedSymbol(selected);
+    if (window.location.pathname !== '/app') navigate('/app');
     setIsOpen(false);
   };
 
@@ -152,11 +182,11 @@ export const CommandPalette: React.FC = () => {
             transition={{ duration: 0.16, ease: 'linear' }}
             onClick={(e) => e.stopPropagation()}
           >
-            <Window shadow style={{ width: '31.25rem', display: 'flex', flexDirection: 'column' }}>
+            <Window shadow style={{ width: 'min(31.25rem, 92vw)', display: 'flex', flexDirection: 'column' }}>
               <WindowHeader active style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: SPACE[2] }}>
                   <Search size={14} />
-                  Command Palette
+                  Search
                 </span>
                 <Button square onClick={() => setIsOpen(false)} title="Close" aria-label="Close command palette">
                   <X size={12} />
@@ -170,7 +200,7 @@ export const CommandPalette: React.FC = () => {
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     onKeyDown={onKeyDown}
-                    placeholder="Search symbols, or type / for commands (Ctrl + K)..."
+                    placeholder="Find a stock, or type / for commands"
                     fullWidth
                   />
                 </div>
@@ -248,7 +278,7 @@ export const CommandPalette: React.FC = () => {
                     )
                   ) : filtered.length === 0 ? (
                     <div style={{ padding: SPACE[5], textAlign: 'center', color: COLOR.text.muted, fontSize: TYPE.size.xs }}>
-                      No symbols available
+                      {query.trim().length < 2 ? 'Type a company name' : accessToken ? 'Nothing found' : 'Connect Upstox to search every stock'}
                     </div>
                   ) : (
                     <MenuList fullWidth style={{ display: 'flex', flexDirection: 'column' }}>

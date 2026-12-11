@@ -74,7 +74,7 @@ const OrderView: React.FC<{ data: any }> = ({ data }) => {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <Text size="lg" weight="bold" color="primary">{ticker}</Text>
+            <Text preserveCase size="lg" weight="bold" color="primary">{ticker}</Text>
             <Badge label={raw.exchange || '--'} variant={(raw.exchange || '') === 'NSE' ? 'exchange-nse' : 'exchange-bse'} />
             <Text size="sm" weight="bold" color={side === 'BUY' ? 'up' : 'down'}>{side}</Text>
           </div>
@@ -155,7 +155,7 @@ const PositionView: React.FC<{ data: any }> = ({ data }) => {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Text size="lg" weight="bold" color="primary">{ticker}</Text>
+            <Text preserveCase size="lg" weight="bold" color="primary">{ticker}</Text>
             <Badge label={data.exchange || '--'} variant={(data.exchange || '') === 'NSE' ? 'exchange-nse' : 'exchange-bse'} />
           </div>
           <Text size="xs" color="muted" style={{ marginTop: 3 }}>{data.product === 'I' ? 'Intraday' : data.product === 'D' ? 'Delivery' : data.product} position</Text>
@@ -222,7 +222,7 @@ const HoldingView: React.FC<{ data: any }> = ({ data }) => {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Text size="lg" weight="bold" color="primary">{ticker}</Text>
+            <Text preserveCase size="lg" weight="bold" color="primary">{ticker}</Text>
             <Badge label={data.exchange || '--'} variant={(data.exchange || '') === 'NSE' ? 'exchange-nse' : 'exchange-bse'} />
           </div>
           {data.company_name && <Text size="xs" color="muted" style={{ marginTop: 3 }}>{data.company_name}</Text>}

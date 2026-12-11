@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTechnicals } from '../../hooks/useTechnicals';
-import { COLOR, TYPE, SPACE, Text, Price, Badge, Button, WidgetShell } from '../../ds';
+import { COLOR, TYPE, SPACE, Text, Price, EmptyState, Button, WidgetShell } from '../../ds';
 import { Frame, Hourglass } from 'react95';
 import { Cpu, Info, TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import { WidgetSymbolSearch } from '../../components/WidgetSearch/WidgetSymbolSearch';
@@ -9,18 +9,18 @@ import { useUpstoxStore } from '../../store/useUpstoxStore';
 export const TechnicalsWidget: React.FC = () => {
     const [localSymbol, setLocalSymbol] = React.useState<any>(null);
     const { indicators, isLoading, symbol } = useTechnicals(localSymbol);
-    const { setInstrumentMeta } = useUpstoxStore();
+    const { setInstrumentMeta, accessToken } = useUpstoxStore();
 
     const getRSISentiment = (rsi: number) => {
-        if (rsi >= 70) return { label: 'OVERBOUGHT', color: 'down' as const };
-        if (rsi <= 30) return { label: 'OVERSOLD', color: 'up' as const };
-        return { label: 'NEUTRAL', color: 'muted' as const };
+        if (rsi >= 70) return { label: 'Overbought', color: 'down' as const };
+        if (rsi <= 30) return { label: 'Oversold', color: 'up' as const };
+        return { label: 'Neutral', color: 'muted' as const };
     };
 
     const getPriceRelation = (price: number, ma: number) => {
-        if (price > ma) return { icon: <TrendingUp size={12} />, color: 'up' as const, label: 'ABOVE' };
-        if (price < ma) return { icon: <TrendingDown size={12} />, color: 'down' as const, label: 'BELOW' };
-        return { icon: <Minus size={12} />, color: 'muted' as const, label: 'AT' };
+        if (price > ma) return { icon: <TrendingUp size={12} />, color: 'up' as const, label: 'Price above' };
+        if (price < ma) return { icon: <TrendingDown size={12} />, color: 'down' as const, label: 'Price below' };
+        return { icon: <Minus size={12} />, color: 'muted' as const, label: 'Price at' };
     };
 
     return (
@@ -30,7 +30,7 @@ export const TechnicalsWidget: React.FC = () => {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <Cpu size={14} style={{ color: COLOR.semantic.info }} />
                         <Text size="xs" weight="black" style={{ letterSpacing: TYPE.letterSpacing.caps }}>
-                            TECH_ANALYSIS: {symbol || 'NONE'}
+                            {symbol}
                         </Text>
                     </div>
                 </WidgetShell.Toolbar.Left>
@@ -42,7 +42,7 @@ export const TechnicalsWidget: React.FC = () => {
                                 setLocalSymbol({ instrument_key: res.instrumentKey, ticker: res.ticker });
                                 setInstrumentMeta({ [res.instrumentKey]: { ticker: res.ticker, name: res.name, exchange: res.exchange } });
                             }} 
-                            placeholder="SEARCH..." 
+                            placeholder="Search" 
                         />
                         {localSymbol && (
                             <Button
@@ -51,7 +51,7 @@ export const TechnicalsWidget: React.FC = () => {
                                 onClick={() => setLocalSymbol(null)}
                                 style={{ color: COLOR.semantic.down }}
                             >
-                                RESET
+                                Reset
                             </Button>
                         )}
                     </div>
@@ -76,7 +76,7 @@ export const TechnicalsWidget: React.FC = () => {
                                     right: '30%',
                                     top: 0,
                                     bottom: 0,
-                                    background: 'rgba(255,255,255,0.05)',
+                                    background: COLOR.bg.border,
                                     borderLeft: `1px solid ${COLOR.bg.border}`,
                                     borderRight: `1px solid ${COLOR.bg.border}`
                                 }} />
@@ -87,7 +87,7 @@ export const TechnicalsWidget: React.FC = () => {
                                     width: '2px',
                                     height: '12px',
                                     background: COLOR.text.primary,
-                                    boxShadow: `0 0 8px ${COLOR.text.primary}`
+                                    
                                 }} />
                             </div>
                             <Text family="mono" size="lg" weight="black">{indicators.rsi?.toFixed(2)}</Text>
@@ -95,12 +95,12 @@ export const TechnicalsWidget: React.FC = () => {
 
                         {/* TREND SECTION */}
                         <div style={{ display: 'flex', flexDirection: 'column', gap: SPACE[2] }}>
-                            <Text size="xs" weight="black" color="muted" style={{ letterSpacing: '0.1em' }}>MOVING AVERAGES</Text>
+                            <Text size="xs" weight="black" color="muted" style={{ letterSpacing: '0.1em' }}>Moving averages</Text>
                             {[
                                 { label: 'SMA 20', val: indicators.sma20 },
                                 { label: 'EMA 50', val: indicators.ema50 },
                                 { label: 'EMA 200', val: indicators.ema200 },
-                            ].map(ma => {
+                            ].filter(ma => ma.val != null).map(ma => {
                                 const rel = getPriceRelation(indicators.lastPrice, ma.val);
                                 return (
                                     <Frame key={ma.label} variant="field" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px' }}>
@@ -117,10 +117,16 @@ export const TechnicalsWidget: React.FC = () => {
                             })}
                         </div>
                     </div>
+                ) : !isLoading ? (
+                    <EmptyState
+                        style={{ height: '100%' }}
+                        message={accessToken ? 'Not enough price history' : 'Not connected'}
+                        subMessage={accessToken ? 'These need at least 50 trading days.' : 'Connect Upstox to see technicals.'}
+                    />
                 ) : (
-                    <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', color: COLOR.text.muted }}>
+                    <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', color: COLOR.text.muted }}>
                          <Hourglass size={16} />
-                         <Text size="sm" weight="bold">CALCULATING_SIGNALS...</Text>
+                         <Text size="sm" weight="bold">Loading…</Text>
                     </div>
                 )}
             </div>
@@ -128,9 +134,8 @@ export const TechnicalsWidget: React.FC = () => {
             <Frame variant="status" style={{ height: '32px', padding: '0 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                    <Info size={12} color={COLOR.text.muted} />
-                   <Text size="xs" color="muted" weight="bold">INDICATORS_LAGGING: DAILY_CHART</Text>
+                   <Text size="xs" color="muted" weight="bold">Based on daily closing prices</Text>
                </div>
-               <Badge label="QUANT_ENGINE_V1" variant="info" />
             </Frame>
         </WidgetShell>
     );

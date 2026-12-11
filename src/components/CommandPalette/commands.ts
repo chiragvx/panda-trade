@@ -5,6 +5,7 @@ import { useDisplayPropertiesStore } from '../../store/useDisplayPropertiesStore
 import { useConditionalOrderStore } from '../../store/useConditionalOrderStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { useUpstoxStore } from '../../store/useUpstoxStore';
+import { LAYOUT_KEY } from '../../workspace';
 import { THEME_OPTIONS } from '../../react95/themes';
 
 export interface CommandCtx {
@@ -93,7 +94,7 @@ const STATIC_COMMANDS: PaletteCommand[] = [
     keywords: 'workspace persist',
     run: () => {
       const model = (window as any).flexLayoutModel;
-      if (model) localStorage.setItem('opentrader_layout', JSON.stringify(model.toJson()));
+      if (model) localStorage.setItem(LAYOUT_KEY, JSON.stringify(model.toJson()));
     },
   },
   {
@@ -102,7 +103,7 @@ const STATIC_COMMANDS: PaletteCommand[] = [
     category: 'System',
     keywords: 'layout default restore',
     run: () => {
-      localStorage.removeItem('opentrader_layout');
+      localStorage.removeItem(LAYOUT_KEY);
       window.location.reload();
     },
   },

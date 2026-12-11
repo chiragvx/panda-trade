@@ -43,7 +43,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       {/* Chrome text, not tabular data — inherits ms_sans_serif from <body>
           instead of hardcoding a fontFamily (hard rule 4). */}
       <div style={{
-        fontSize: TYPE.size.xs,
+        fontSize: TYPE.size.md,
         fontWeight: TYPE.weight.bold,
         color: COLOR.text.primary,
       }}>
@@ -52,10 +52,9 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       {subMessage && (
         <div style={{
           marginTop: '8px',
-          fontSize: TYPE.size.xs,
+          fontSize: TYPE.size.sm,
           color: COLOR.text.muted,
           maxWidth: '280px',
-          opacity: 0.8
         }}>
           {subMessage}
         </div>

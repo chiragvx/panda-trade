@@ -214,12 +214,11 @@ export const ETFScanner: React.FC = () => {
         {
             key: 'actions',
             label: '',
-            width: 200,
+            overlay: true,
             align: 'right' as const,
             render: (_: any, item: any, index: number) => (
                 <HoverActions 
                     isVisible={hoveredRow === index}
-                    position="sticky"
                     onBuy={() => { pick(item); openOrderModal('BUY'); }}
                     onSell={() => { pick(item); openOrderModal('SELL'); }}
                     onChart={() => { pick(item); (window as any).targetWidget?.('chart'); }}

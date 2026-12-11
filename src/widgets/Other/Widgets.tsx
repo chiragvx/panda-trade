@@ -42,7 +42,7 @@ export const TrendingWidget: React.FC = () => {
       key: 'symbol',
       label: 'SYMBOL',
       render: (_: any, s: any) => (
-        <Text weight="medium" size="sm" color="primary">
+        <Text preserveCase weight="medium" size="sm" color="primary">
           {getDisplayTicker({ ticker: s.ticker, name: s.name, instrumentKey: s.instrument_key, fallback: '--' })}
         </Text>
       ),
@@ -66,7 +66,7 @@ export const TrendingWidget: React.FC = () => {
     {
       key: 'actions',
       label: '',
-      width: 128,
+      overlay: true,
       render: (_: any, s: any, idx: number) => (
         <HoverActions
           isVisible={hoveredIndex === idx}
@@ -146,7 +146,7 @@ export const PositionsWidget: React.FC = () => {
     {
       key: 'symbol',
       label: 'SYMBOL',
-      render: (_: any, p: any) => <Text weight="medium" size="sm" color="primary">{p.symbol}</Text>,
+      render: (_: any, p: any) => <Text preserveCase weight="medium" size="sm" color="primary">{p.symbol}</Text>,
     },
     {
       key: 'quantity',
@@ -171,13 +171,13 @@ export const PositionsWidget: React.FC = () => {
     },
     {
       key: 'pnl',
-      label: 'PNL',
-      width: 104,
+      label: 'P&L',
+      width: 140,
       align: 'right' as const,
       render: (_: any, p: any) => {
         const pct = p.avgPrice ? ((p.ltp - p.avgPrice) / p.avgPrice) * 100 * (p.quantity < 0 ? -1 : 1) : 0;
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
             <Change value={p.pnl} format="absolute" size="sm" />
             {p.quantity !== 0 && <Change value={pct} format="percent" size="xs" />}
           </div>
@@ -187,7 +187,7 @@ export const PositionsWidget: React.FC = () => {
     {
       key: 'actions',
       label: '',
-      width: 112,
+      overlay: true,
       render: (_: any, p: any, idx: number) => (
         <HoverActions
           isVisible={hoveredIndex === idx}
@@ -296,7 +296,7 @@ export const OrdersWidget: React.FC = () => {
           }) || '--',
           side: String(o?.transaction_type || o?.side || '').toUpperCase() === 'SELL' ? 'SELL' : 'BUY',
           quantity: toNumber(o?.quantity),
-          price: toNumber(o?.price, toNumber(o?.average_price)),
+          price: toNumber(o?.average_price) || toNumber(o?.price),
           status,
           statusVariant,
           exchange: String(o?.exchange || '--'),
@@ -319,7 +319,7 @@ export const OrdersWidget: React.FC = () => {
       key: 'symbol',
       label: 'SYMBOL',
       width: 128,
-      render: (_: any, o: any) => <Text weight="bold" size="sm" color="primary">{o.symbol}</Text>,
+      render: (_: any, o: any) => <Text preserveCase weight="bold" size="sm" color="primary">{o.symbol}</Text>,
     },
     {
       key: 'time',
@@ -334,7 +334,7 @@ export const OrdersWidget: React.FC = () => {
       align: 'center' as const,
       render: (_: any, o: any) => (
         <Text size="xs" weight="black" style={{ color: o.side === 'BUY' ? COLOR.semantic.up : COLOR.semantic.down }}>
-          {o.side === 'BUY' ? 'B' : 'S'}
+          {o.side === 'BUY' ? 'Buy' : 'Sell'}
         </Text>
       ),
     },
@@ -347,10 +347,10 @@ export const OrdersWidget: React.FC = () => {
     },
     {
       key: 'price',
-      label: 'AVG PX',
+      label: 'PRICE',
       width: 78,
       align: 'right' as const,
-      render: (_: any, o: any) => <Text size="sm" color="primary">{Number(o.price || 0).toFixed(2)}</Text>,
+      render: (_: any, o: any) => <Text size="sm" color="primary">{o.price ? Number(o.price).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}</Text>,
     },
     {
       key: 'status',
@@ -362,7 +362,7 @@ export const OrdersWidget: React.FC = () => {
     {
       key: 'actions',
       label: '',
-      width: 150,
+      overlay: true,
       render: (_: any, o: any, idx: number) => (
         <HoverActions
           isVisible={hoveredIndex === idx}
@@ -392,8 +392,8 @@ export const OrdersWidget: React.FC = () => {
         <>
           <div style={{ height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', padding: '0 6px', borderBottom: BORDER.standard, flexShrink: 0 }}>
             <Tooltip content="Cancel all orders" position="left">
-              <Button size="sm" variant="ghost" onClick={handleCancelAll} style={{ color: COLOR.semantic.down, padding: '0 6px' }} title="Cancel all orders">
-                <Trash2 size={16} />
+              <Button size="sm" variant="ghost" onClick={handleCancelAll} style={{ color: COLOR.semantic.down, padding: '0 6px', width: 'auto' }}>
+                Cancel all
               </Button>
             </Tooltip>
           </div>

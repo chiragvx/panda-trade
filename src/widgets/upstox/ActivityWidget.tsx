@@ -114,7 +114,7 @@ const ActivityWidget: React.FC = () => {
       key: 'trading_symbol', label: 'Symbol', sortable: true,
       render: (v: string, item: any) => (
         <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <Text weight="bold" size="sm" color="primary">{displayTicker(item)}</Text>
+          <Text preserveCase weight="bold" size="sm" color="primary">{displayTicker(item)}</Text>
           <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
             <Badge label={item.exchange} variant={item.exchange === 'NSE' ? 'exchange-nse' : 'exchange-bse'} />
             <Text size="xs" color="muted">{item.product} · {item.order_type}</Text>
@@ -200,7 +200,7 @@ const ActivityWidget: React.FC = () => {
       key: 'trading_symbol', label: 'Symbol', sortable: true,
       render: (v: string, item: any) => (
         <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <Text weight="bold" size="sm" color="primary">{displayTicker(item)}</Text>
+          <Text preserveCase weight="bold" size="sm" color="primary">{displayTicker(item)}</Text>
           <div style={{ display: 'flex', gap: 4 }}>
             <Badge label={item.exchange} variant={item.exchange === 'NSE' ? 'exchange-nse' : 'exchange-bse'} />
             <Text size="xs" color="muted">{item.product}</Text>
@@ -256,7 +256,7 @@ const ActivityWidget: React.FC = () => {
       key: 'trading_symbol', label: 'Symbol', sortable: true,
       render: (v: string, item: any) => (
         <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <Text weight="bold" size="sm" color="primary">{displayTicker(item)}</Text>
+          <Text preserveCase weight="bold" size="sm" color="primary">{displayTicker(item)}</Text>
           <div style={{ display: 'flex', gap: 4 }}>
             <Badge label={item.exchange} variant={item.exchange === 'NSE' ? 'exchange-nse' : 'exchange-bse'} />
             {item.t1_quantity > 0 && <Text size="xs" color="info">T1: {item.t1_quantity}</Text>}

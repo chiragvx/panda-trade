@@ -423,3 +423,14 @@ div[class*="separator"] {
 .ticker-scroll {
   animation: marquee 45s linear infinite;
 }
+
+/* Top bar: drop the least useful parts first as the window narrows */
+@media (max-width: 1180px) { .tb-wide { display: none !important; } }
+@media (max-width: 960px) { .tb-mid { display: none !important; } }
+@media (max-width: 640px) { .tb-ticker > * { display: none !important; } .tb-brand { padding: 0 2px !important; } .tb-brand img { height: 13px !important; } .tb-label { display: none; } }
+
+/* Touch screens have no hover, so panel buttons stay visible */
+@media (hover: none) {
+  .flexlayout__tabset_header_button,
+  .flexlayout__tab_toolbar_button { opacity: 1 !important; pointer-events: auto !important; }
+}

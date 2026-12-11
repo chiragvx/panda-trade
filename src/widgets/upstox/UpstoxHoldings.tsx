@@ -133,11 +133,11 @@ const UpstoxHoldings: React.FC = () => {
             render: (val: string, item: any) => (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Badge label={item.exchange} variant={item.exchange === 'NSE' ? 'exchange-nse' : 'exchange-bse'} />
-                    <Text weight="bold" size="md">{val}</Text>
+                    <Text preserveCase weight="bold" size="md">{val}</Text>
                 </div>
             )
         },
-        { key: 'quantity', label: 'Qty', align: 'right' as const, width: 80, sortable: true, render: (val: number) => <Text weight="medium" size="sm">{val}</Text> },
+        { key: 'quantity', label: 'Qty', align: 'right' as const, width: 80, sortable: true, render: (val: number) => <Text preserveCase weight="medium" size="sm">{val}</Text> },
         {
             key: 'avgCost',
             label: 'Avg Cost',
@@ -208,7 +208,7 @@ const UpstoxHoldings: React.FC = () => {
                     <Text variant="label" size="xs" weight="bold" color="muted" block style={{ letterSpacing: '0.05em' }}>Profit / loss</Text>
                     <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
                         <Text size="xl" weight="bold" color={totalPnL >= 0 ? 'up' : 'down'}>
-                            {totalPnL >= 0 ? '+' : ''}₹{totalPnL.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                            {totalPnL >= 0 ? '+' : '−'}₹{Math.abs(totalPnL).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                         </Text>
                         <Text size="sm" weight="medium" color={totalPnL >= 0 ? 'up' : 'down'}>
                             ({totalPnLPct.toFixed(2)}%)

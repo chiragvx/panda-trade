@@ -86,7 +86,7 @@ export const MarketBreadthWidget: React.FC<MarketBreadthWidgetProps> = () => {
           <EmptyState
             icon={<Activity size={48} color={COLOR.text.muted} strokeWidth={1} />}
             message="No live data yet"
-            subMessage="Add symbols to a watchlist to see advancers vs decliners here."
+            subMessage="How many of your watchlist stocks are up or down shows here once prices arrive."
           />
         </div>
       ) : (

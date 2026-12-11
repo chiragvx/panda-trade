@@ -1,8 +1,11 @@
 import { Actions, DockLocation, Model, TabNode, TabSetNode } from 'flexlayout-react';
 import { WIDGET_REGISTRY } from './widgets/registry';
-import { CASUAL_LAYOUT } from './constants/layouts';
+import { CASUAL_LAYOUT, PHONE_LAYOUT } from './constants/layouts';
 
-export const LAYOUT_KEY = 'opentrader_layout';
+// A phone gets one panel of tabs, remembered separately from the desktop arrangement.
+const PHONE = window.innerWidth < 768;
+export const LAYOUT_KEY = PHONE ? 'opentrader_layout_phone' : 'opentrader_layout';
+const DEFAULT_LAYOUT = PHONE ? PHONE_LAYOUT : CASUAL_LAYOUT;
 
 /** The saved layout, or the default one when there's none or it can't be read. */
 export const loadSavedModel = (): Model => {
@@ -13,7 +16,7 @@ export const loadSavedModel = (): Model => {
     console.warn('Saved layout could not be read, using the default one:', err);
     localStorage.removeItem(LAYOUT_KEY);
   }
-  return Model.fromJson(CASUAL_LAYOUT);
+  return Model.fromJson(DEFAULT_LAYOUT);
 };
 
 const tabsets = (model: Model): TabSetNode[] => {

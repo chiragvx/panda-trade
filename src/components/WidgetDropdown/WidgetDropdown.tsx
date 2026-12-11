@@ -131,7 +131,7 @@ export const WidgetDropdown: React.FC<WidgetDropdownProps> = ({ isOpen, onOpenCh
                         <div style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, marginBottom: '6px', fontWeight: TYPE.weight.black }}>
                           {category}
                         </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '6px' }}>
                           {widgets.map(w => {
                             const Icon = (Icons as any)[w.icon] || Icons.Box;
                             return (

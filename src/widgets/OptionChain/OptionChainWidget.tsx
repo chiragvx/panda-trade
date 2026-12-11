@@ -306,13 +306,13 @@ export const OptionChainWidget: React.FC = () => {
               // live feed only ticks the current oi, so that side keeps its live value while
               // prev_oi stays anchored to whatever the chain last loaded with.
               const val = (live?.oi ?? mData?.oi ?? 0) - (mData?.prev_oi || 0);
-              return <Change value={val} format="absolute" size="sm" />;
+              return <Change value={val} format="absolute" decimals={0} size="sm" />;
           }
       },
       {
           key: 'actions',
           label: '',
-          width: 200,
+          overlay: true,
           align: 'right' as const,
           render: (_: any, item: StrikeRow, index: number) => {
               const opt = optionType === 'CE' ? item.ce : item.pe;
@@ -323,7 +323,6 @@ export const OptionChainWidget: React.FC = () => {
               return (
                   <HoverActions 
                       isVisible={hoveredRow === index}
-                      position="sticky"
                       onBuy={() => { 
                           setSelectedSymbol(optionSymbol(item, opt, liveLtp)); 
                           setTimeout(() => openOrderModal('BUY'), 0); 

@@ -134,7 +134,7 @@ const WorldBankExplorer: React.FC = () => {
                 <WidgetShell.Toolbar.Left>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <Globe size={14} color={COLOR.semantic.info} />
-                        <Text size="xs" weight="black" style={{ letterSpacing: TYPE.letterSpacing.caps }}>MACRO COMPARATOR</Text>
+                        <Text size="xs" weight="black" style={{ letterSpacing: TYPE.letterSpacing.caps }}>Compare economies</Text>
                     </div>
                 </WidgetShell.Toolbar.Left>
                 <WidgetShell.Toolbar.Right>
@@ -169,7 +169,7 @@ const WorldBankExplorer: React.FC = () => {
 
             <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
                 {/* Sidebar */}
-                <div style={{ width: '300px', borderRight: BORDER.standard, display: 'flex', flexDirection: 'column', background: COLOR.bg.surface, minHeight: 0 }}>
+                <div style={{ width: 'min(300px, 40%)', flexShrink: 0, borderRight: BORDER.standard, display: 'flex', flexDirection: 'column', background: COLOR.bg.surface, minHeight: 0 }}>
                     <div style={{ padding: SPACE[3], borderBottom: BORDER.standard }}>
                         <div style={{ position: 'relative' }}>
                             <Input
@@ -177,7 +177,7 @@ const WorldBankExplorer: React.FC = () => {
                                 onChange={e => setSearchQuery(e.target.value)}
                                 onFocus={() => { if (searchResults.length > 0) setShowSearchDrop(true); }}
                                 onBlur={() => setTimeout(() => setShowSearchDrop(false), 200)}
-                                placeholder="Search Macro Metrics..."
+                                placeholder="Search measures"
                                 inputSize="sm"
                                 rightEl={isSearching ? <Hourglass size={12} /> : <Search size={12} />}
                             />
@@ -344,13 +344,13 @@ const WorldBankExplorer: React.FC = () => {
                     {/* Data View */}
                     <div style={{ flex: 1, padding: viewMode === 'chart' ? SPACE[5] : 0, overflow: 'hidden' }}>
                         {error ? (
-                            <EmptyState icon={<AlertCircle size={48} strokeWidth={1} color={COLOR.semantic.down} />} message="DATA_ERROR" subMessage={error} />
+                            <EmptyState icon={<AlertCircle size={48} strokeWidth={1} color={COLOR.semantic.down} />} message="Couldn't load" subMessage={error} />
                         ) : loading && data.length === 0 ? (
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
                                 <Hourglass size={32} />
                             </div>
                         ) : data.length === 0 && !loading ? (
-                            <EmptyState icon={<BarChart2 size={48} strokeWidth={1} />} message="NO_DATA" subMessage="No historical data found for the selected entity and indicator." />
+                            <EmptyState icon={<BarChart2 size={48} strokeWidth={1} />} message="No data" subMessage="No historical data found for the selected entity and indicator." />
                         ) : viewMode === 'chart' ? (
                             <IndicatorChart data={data} chartType="area" />
                         ) : (

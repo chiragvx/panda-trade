@@ -10,6 +10,8 @@ interface Column<T> {
   width?: number;
   align?: 'left' | 'right' | 'center';
   sortable?: boolean;
+  /** Row buttons: takes no width, so it never covers the figures until it shows something. */
+  overlay?: boolean;
   render?: (value: any, item: T, index: number) => React.ReactNode;
 }
 
@@ -94,8 +96,9 @@ export const DataTable = <T extends Record<string, any>>({
                     letterSpacing: TYPE.letterSpacing.caps,
                     cursor: col.sortable ? 'pointer' : 'default',
                     textAlign: col.align || 'left',
-                    width: col.width,
-                    minWidth: col.width,
+                    width: col.overlay ? 0 : col.width,
+                    minWidth: col.overlay ? 0 : col.width,
+                    ...(col.overlay && { padding: 0, borderLeft: 'none', borderRight: 'none' }),
                     userSelect: 'none',
                     position: (isStickyFirst || isStickyLast) ? 'sticky' : 'static',
                     left: isStickyFirst ? 0 : 'auto',
@@ -138,7 +141,8 @@ export const DataTable = <T extends Record<string, any>>({
                   // background→blue swap would still fire (inline style only
                   // pins `background`, not `color`) and flip text white on top
                   // of what is usually a pale, near-transparent custom tint.
-                  color: customStyle?.background ? COLOR.text.primary : undefined,
+                  color: customStyle?.background || isHovered ? COLOR.text.primary : undefined,
+                  background: isHovered ? COLOR.bg.surface : undefined,
                   ...customStyle,
                 }}
               >
@@ -157,7 +161,7 @@ export const DataTable = <T extends Record<string, any>>({
                   // inherits from the row (see above) so it stays correct in both
                   // states without duplicating that logic per cell.
                   const stickyBg = (customStyle?.background as string | undefined)
-                    ?? (isHovered ? COLOR.interactive.selected : COLOR.bg.canvas);
+                    ?? (isHovered ? COLOR.bg.surface : COLOR.bg.canvas);
 
                   return (
                     <TableDataCell
@@ -176,7 +180,8 @@ export const DataTable = <T extends Record<string, any>>({
                         left: isStickyFirst ? 0 : 'auto',
                         right: isStickyLast ? 1 : 'auto',
                         zIndex: isSticky ? 10 : 1,
-                        background: isSticky ? stickyBg : 'transparent',
+                        background: isSticky && !col.overlay ? stickyBg : 'transparent',
+                        ...(col.overlay && { width: 0, minWidth: 0, padding: 0, position: 'sticky', right: 0, zIndex: 12, borderRight: 'none' }),
                       }}
                     >
                       {col.render ? col.render(item[col.key], item, rowIdx) : item[col.key]}

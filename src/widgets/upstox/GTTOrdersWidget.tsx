@@ -89,7 +89,7 @@ export const GTTOrdersWidget: React.FC<GTTWidgetProps> = () => {
       sortable: true,
       render: (val: string, item: GTTOrder) => (
         <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <Text weight="bold" size="md" color="primary">{val}</Text>
+          <Text preserveCase weight="bold" size="md" color="primary">{val}</Text>
           <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
             <Badge label={item.exchange} variant={item.exchange?.includes('NSE') ? 'exchange-nse' : 'exchange-bse'} />
             <Text size="xs" color="muted" weight="medium">{item.type === 'MULTIPLE' ? 'Entry, target and stop' : 'Entry'}</Text>
@@ -103,7 +103,7 @@ export const GTTOrdersWidget: React.FC<GTTWidgetProps> = () => {
       align: 'right' as const,
       width: 70,
       sortable: true,
-      render: (val: number) => <Text weight="medium" size="sm">{val}</Text>,
+      render: (val: number) => <Text preserveCase weight="medium" size="sm">{val}</Text>,
     },
     {
       key: 'rules',

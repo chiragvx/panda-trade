@@ -22,7 +22,7 @@ export const DisclaimerModal: React.FC = () => {
     return (
         <AnimatePresence>
             {isOpen && (
-                <div style={{
+                <motion.div exit={{ opacity: 0, pointerEvents: 'none' }} style={{
                     position: 'fixed',
                     inset: 0,
                     zIndex: 20000,
@@ -101,7 +101,7 @@ export const DisclaimerModal: React.FC = () => {
                             </WindowContent>
                         </Window>
                     </motion.div>
-                </div>
+                </motion.div>
             )}
         </AnimatePresence>
     );

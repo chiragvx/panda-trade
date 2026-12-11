@@ -17,6 +17,7 @@ export const CASUAL_LAYOUT: IJsonModel = {
       {
         type: "tabset",
         weight: 22,
+        minWidth: 250,
         children: [{ type: "tab", name: "Watchlist", component: "watchlist" }]
       },
       {
@@ -42,6 +43,29 @@ export const CASUAL_LAYOUT: IJsonModel = {
               { type: "tab", name: "Holdings", component: "holdings" }
             ]
           }
+        ]
+      }
+    ]
+  }
+};
+
+// Phones: a single panel, one tab at a time
+export const PHONE_LAYOUT: IJsonModel = {
+  global: { ...GLOBAL_CONFIG, tabSetEnableMaximize: false },
+  layout: {
+    type: "row",
+    children: [
+      {
+        type: "tabset",
+        weight: 100,
+        selected: 0,
+        children: [
+          { type: "tab", name: "Watchlist", component: "watchlist" },
+          { type: "tab", name: "Chart", component: "chart" },
+          { type: "tab", name: "Nifty 100 Atlas", component: "nifty-atlas" },
+          { type: "tab", name: "Holdings", component: "holdings" },
+          { type: "tab", name: "Positions", component: "positions" },
+          { type: "tab", name: "Orders", component: "orders" }
         ]
       }
     ]

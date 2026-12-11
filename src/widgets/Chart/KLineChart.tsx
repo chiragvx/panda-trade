@@ -228,13 +228,14 @@ export const KLineChart: React.FC<KLineChartProps> = ({
     if (!chart) return;
 
     chart.setFormatter({
-      formatDate: ({ dateTimeFormat, timestamp, type }) => {
+      formatDate: ({ timestamp }) => {
         const date = new Date(timestamp);
         // Daily and longer candles have no time of day worth showing, and need the year.
         if (!intervalRef.current.includes('minute')) {
           return new Intl.DateTimeFormat('en-IN', { timeZone: MARKET_TIMEZONE, day: '2-digit', month: 'short', year: '2-digit' }).format(date);
         }
-        return dateTimeFormat.format(date);
+        const time = new Intl.DateTimeFormat('en-IN', { timeZone: MARKET_TIMEZONE, hour: '2-digit', minute: '2-digit', hour12: false }).format(date);
+        return `${new Intl.DateTimeFormat('en-IN', { timeZone: MARKET_TIMEZONE, day: 'numeric', month: 'short' }).format(date)}, ${time}`;
       },
     });
 

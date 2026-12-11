@@ -46,7 +46,7 @@ export const useTechnicals = (overrideSymbol?: any) => {
         };
 
         loadData();
-    }, [selectedSymbol, accessToken]);
+    }, [selectedSymbol?.instrument_key, accessToken]);
 
     return { indicators, isLoading, symbol: selectedSymbol?.ticker };
 };

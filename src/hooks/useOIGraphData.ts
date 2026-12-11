@@ -16,11 +16,16 @@ export const useOIGraphData = (overrideSymbol?: { instrument_key: string, ticker
     useEffect(() => {
         if (!selectedSymbol || !accessToken) return;
 
+        // A new symbol must never show the last one's numbers.
+        setData([]);
+        setExpiries([]);
+        setSelectedExpiry('');
+        let stale = false;
         const loadExpiries = async () => {
             if (!selectedSymbol?.instrument_key) return;
             try {
                 const res = await upstoxApi.getExpiries(accessToken, selectedSymbol.instrument_key);
-                if (res.status === 'success' && Array.isArray(res.data)) {
+                if (!stale && res.status === 'success' && Array.isArray(res.data)) {
                     setExpiries(res.data);
                     if (res.data.length > 0) setSelectedExpiry(res.data[0]);
                 }
@@ -30,17 +35,19 @@ export const useOIGraphData = (overrideSymbol?: { instrument_key: string, ticker
         };
 
         loadExpiries();
-    }, [selectedSymbol, accessToken]);
+        return () => { stale = true; };
+    }, [selectedSymbol?.instrument_key, accessToken]);
 
     useEffect(() => {
         if (!selectedSymbol || !accessToken || !selectedExpiry) return;
 
+        let stale = false;
         const loadOI = async () => {
             if (!selectedSymbol?.instrument_key) return;
             setIsLoading(true);
             try {
                 const res = await upstoxApi.getOptionChain(accessToken, selectedSymbol.instrument_key, selectedExpiry);
-                if (res.status === 'success' && Array.isArray(res.data)) {
+                if (!stale && res.status === 'success' && Array.isArray(res.data)) {
                     const processed = res.data.map((item: any) => ({
                         strike: item.strike_price,
                         callOI: item.call_options?.market_data?.oi || 0,
@@ -59,8 +66,8 @@ export const useOIGraphData = (overrideSymbol?: { instrument_key: string, ticker
 
         loadOI();
         const interval = setInterval(loadOI, 30000); // Refresh every 30s
-        return () => clearInterval(interval);
-    }, [selectedSymbol, accessToken, selectedExpiry]);
+        return () => { stale = true; clearInterval(interval); };
+    }, [accessToken, selectedExpiry]);
 
     const stats = useMemo(() => {
         if (data.length === 0) return null;

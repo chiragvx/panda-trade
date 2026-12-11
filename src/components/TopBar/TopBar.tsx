@@ -8,6 +8,7 @@ import { WidgetDropdown } from '../WidgetDropdown/WidgetDropdown';
 import { COLOR, LAYOUT, MetricWrapper, StatusWrapper, Text, TYPE, Z } from '../../ds';
 import { Change } from '../../ds/components/Change';
 import { Clock3, Map as MapIcon, MonitorCog, MoreHorizontal, Plus, RotateCcw, Save, Settings, ShieldAlert } from 'lucide-react';
+import { LAYOUT_KEY } from '../../workspace';
 import { useNavigate } from 'react-router-dom';
 import { useToastStore } from '../ToastContainer';
 import logoSvg from '../../../svg/Pandatrade.svg';
@@ -87,7 +88,7 @@ export const TopBar: React.FC<TopBarProps> = ({ model }) => {
       <R95Toolbar noPadding style={{ height: '100%', width: '100%' }}>
 
         {/* Brand */}
-        <div style={{ ...railSection, minWidth: '160px', padding: '0 12px' }}>
+        <div className="tb-brand" style={{ ...railSection, padding: '0 12px' }}>
           <Button variant="thin" size="sm" onClick={() => navigate('/app')} title="Go to app" aria-label="Go to app">
             <img src={logoSvg} alt="PandaTrade" style={{ height: '16px', objectFit: 'contain', display: 'block' }} />
           </Button>
@@ -96,6 +97,7 @@ export const TopBar: React.FC<TopBarProps> = ({ model }) => {
         <Separator orientation="vertical" size={24} />
 
         <div
+          className="tb-ticker"
           style={{
             flex: 1,
             minWidth: 0,
@@ -197,7 +199,7 @@ export const TopBar: React.FC<TopBarProps> = ({ model }) => {
         <Separator orientation="vertical" size={24} />
 
         {/* Clock */}
-        <div style={{ ...railSection, padding: '0 12px' }}>
+        <div className="tb-wide" style={{ ...railSection, padding: '0 12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Clock3 size={12} color={COLOR.text.muted} />
             <Text size="xs" color="secondary" weight="bold">
@@ -206,11 +208,12 @@ export const TopBar: React.FC<TopBarProps> = ({ model }) => {
           </div>
         </div>
 
-        <Separator orientation="vertical" size={24} />
+        <Separator className="tb-wide" orientation="vertical" size={24} />
 
         {/* Right data — bare metrics, boxed actions */}
         <div style={{ ...railSection, gap: '4px', padding: '0 10px', flexShrink: 0 }}>
 
+          <div className="tb-mid" style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
           {/* P&L */}
           <MetricWrapper
             bare
@@ -251,6 +254,7 @@ export const TopBar: React.FC<TopBarProps> = ({ model }) => {
           </div>
 
           <Separator orientation="vertical" size={24} />
+          </div>
 
           {/* Atlas */}
           <Button
@@ -261,7 +265,7 @@ export const TopBar: React.FC<TopBarProps> = ({ model }) => {
             style={{ display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap', flexShrink: 0 }}
           >
             <MapIcon size={11} />
-            Atlas
+            <span className="tb-label">Atlas</span>
           </Button>
 
           {/* Widgets */}
@@ -274,7 +278,7 @@ export const TopBar: React.FC<TopBarProps> = ({ model }) => {
               style={{ display: 'flex', alignItems: 'center', gap: '6px', whiteSpace: 'nowrap' }}
             >
               <Plus size={11} />
-              Widgets
+              <span className="tb-label">Widgets</span>
             </Button>
             <WidgetDropdown isOpen={isWidgetDropdownOpen} onOpenChange={setIsWidgetDropdownOpen} anchorEl={widgetBtnRef.current} />
           </div>
@@ -295,7 +299,7 @@ export const TopBar: React.FC<TopBarProps> = ({ model }) => {
                 const rect = e.currentTarget.getBoundingClientRect();
                 useContextMenuStore.getState().openContextMenu(rect.left - 120, rect.bottom + 4, [
                   {
-                    label: 'API settings',
+                    label: 'Connections',
                     icon: <Settings size={14} />,
                     onClick: () => navigate('/api'),
                   },
@@ -308,7 +312,7 @@ export const TopBar: React.FC<TopBarProps> = ({ model }) => {
                     label: 'Reset layout',
                     icon: <RotateCcw size={14} />,
                     onClick: () => {
-                      localStorage.removeItem('opentrader_layout');
+                      localStorage.removeItem(LAYOUT_KEY);
                       window.location.reload();
                     },
                   },
@@ -316,7 +320,7 @@ export const TopBar: React.FC<TopBarProps> = ({ model }) => {
                     label: 'Save layout',
                     icon: <Save size={14} />,
                     onClick: () => {
-                      localStorage.setItem('opentrader_layout', JSON.stringify(model.toJson()));
+                      localStorage.setItem(LAYOUT_KEY, JSON.stringify(model.toJson()));
                       useToastStore.getState().addToast('Layout saved', 'success');
                     },
                   },

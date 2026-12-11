@@ -14,6 +14,11 @@ import { Tooltip } from '../../ds/components/Tooltip';
 import { WidgetShell } from '../../ds/components/WidgetShell';
 import { Search, Activity } from 'lucide-react';
 
+const asSymbol = (i: any): any => ({
+  ticker: i.ticker, name: i.ticker, exchange: i.instrument_key.startsWith('BSE') ? 'BSE' : 'NSE', instrument_key: i.instrument_key,
+  ltp: i.ltp, change: i.change, changePct: i.pChange, volume: 0, open: 0, high: 0, low: 0, close: 0,
+});
+
 export const IndicesWidget: React.FC = () => {
   const indices = useIndices();
   const { setSelectedSymbol } = useSelectionStore();
@@ -46,7 +51,7 @@ export const IndicesWidget: React.FC = () => {
   const columns = useMemo(() => [
     {
       key: 'ticker',
-      label: 'INDEX_SYMBOL',
+      label: 'Index',
       width: 140,
       sortable: true,
       render: (val: string, item: any) => (
@@ -67,23 +72,23 @@ export const IndicesWidget: React.FC = () => {
       align: 'right' as const,
       width: 80,
       sortable: true,
-      render: (val: number) => <Change value={val} format="percent" size="sm" />
+      render: (val: number, item: any) => !item.ltp ? <span style={{ color: COLOR.text.muted }}>—</span> : <Change value={val} format="percent" size="sm" />
     },
     {
         key: 'actions',
         label: '',
-        width: 100,
+        overlay: true,
         align: 'right' as const,
         render: (_: any, item: any, index: number) => (
             <HoverActions
                 isVisible={hoveredRow === index}
-                position="sticky"
+                
                 onInfo={() => {
-                    setSelectedSymbol({ ...item, ticker: item.ticker, name: item.ticker });
+                    setSelectedSymbol(asSymbol(item));
                     (window as any).targetWidget?.('fundamentals');
                 }}
                 onChart={() => {
-                    setSelectedSymbol({ ...item, ticker: item.ticker, name: item.ticker });
+                    setSelectedSymbol(asSymbol(item));
                     (window as any).targetWidget?.('chart');
                 }}
                 extraActions={
@@ -91,7 +96,7 @@ export const IndicesWidget: React.FC = () => {
                         <button
                             onClick={(e) => {
                                 e.stopPropagation();
-                                setSelectedSymbol({ ...item, ticker: item.ticker, name: item.ticker });
+                                setSelectedSymbol(asSymbol(item));
                                 (window as any).targetWidget?.('options-chain');
                             }}
                             style={{
@@ -115,14 +120,14 @@ export const IndicesWidget: React.FC = () => {
         <div style={{ display: 'flex', alignItems: 'center', width: '100%', gap: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Activity size={14} color={COLOR.semantic.info} />
-            <Text size="xs" weight="black" style={{ letterSpacing: TYPE.letterSpacing.caps }}>MARKET_INDICES</Text>
+            <Text size="xs" weight="black" style={{ letterSpacing: TYPE.letterSpacing.caps }}>Indices</Text>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1 }}>
             <Search size={12} color={COLOR.text.muted} style={{ flexShrink: 0 }} />
             <TextInput
               fullWidth
-              placeholder="SEARCH_INDICES..."
+              placeholder="Filter"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -141,7 +146,7 @@ export const IndicesWidget: React.FC = () => {
           onRowMouseEnter={(_, idx) => setHoveredRow(idx)}
           onRowMouseLeave={() => setHoveredRow(null)}
           stickyLastColumn={true}
-          onRowClick={(item) => setSelectedSymbol({ ...item, ticker: item.ticker, name: item.ticker } as any)}
+          onRowClick={(item) => setSelectedSymbol(asSymbol(item))}
         />
       </div>
     </WidgetShell>

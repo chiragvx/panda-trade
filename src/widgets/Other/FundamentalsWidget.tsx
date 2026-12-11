@@ -1,195 +1,191 @@
-import React, { useMemo } from 'react';
-import axios from 'axios';
-import { Frame, GroupBox, Hourglass } from 'react95';
+import React, { useEffect, useState } from 'react';
+import { Frame, Hourglass } from 'react95';
 import { useSelectionStore } from '../../store/useStore';
 import { useUpstoxStore } from '../../store/useUpstoxStore';
-import { COLOR, TYPE, BORDER, SPACE, Text, Badge, Button, EmptyState } from '../../ds';
-import { BarChart3, TrendingUp, Info, DollarSign, Activity, PieChart, Shield, AlertCircle, Search, Percent, TrendingDown, Target } from 'lucide-react';
+import { BORDER, COLOR, SPACE, TYPE, Badge, Button, EmptyState } from '../../ds';
 import { getDisplayName, getDisplayTicker, isIsin } from '../../utils/liveSymbols';
 import { WidgetSymbolSearch } from '../../components/WidgetSearch/WidgetSymbolSearch';
 import { WidgetShell } from '../../ds/components/WidgetShell';
 import { Price } from '../../ds/components/Price';
+import { upstoxApi } from '../../services/upstoxApi';
 import { NIFTY_50 } from '../../utils/defaultSymbol';
 
-const MetricCard: React.FC<{ label: string; value: string; subValue?: string; icon?: React.ReactNode; color?: string }> = ({ label, value, subValue, icon, color }) => (
-  <Frame variant="field" style={{
-    padding: SPACE[3],
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px',
-  }}>
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-      <span style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black, color: COLOR.text.muted, letterSpacing: TYPE.letterSpacing.caps }}>{label}</span>
-      <div style={{ color: color || COLOR.text.muted }}>{icon}</div>
-    </div>
-    <span style={{ fontSize: '14px', fontWeight: TYPE.weight.black, color: color || COLOR.text.primary, fontFamily: TYPE.family.mono }}>{value}</span>
-    {subValue && <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.bold }}>{subValue}</span>}
-  </Frame>
-);
+interface Ratio { name: string; company_value?: string; sector_value?: string }
+interface YearRange { low: number; high: number; first: number; last: number }
+
+// What each of Upstox's ratio names means, in words.
+const MEANING: Record<string, string> = {
+  'P/E': 'Price for each ₹1 of yearly profit',
+  'P/B': 'Price for each ₹1 of net assets',
+  ROA: 'Profit on everything it owns',
+  ROE: 'Profit on shareholders\u2019 money',
+  ROCE: 'Profit on all the money it uses',
+  NIM: 'What it earns on lending',
+  'Net NPA': 'Loans unlikely to be repaid',
+  CASA: 'Share of low-cost deposits',
+  'Quick Ratio': 'Cash for each ₹1 due soon',
+  'EV/EBITDA': 'Whole-company price against earnings',
+};
+
+const cache = new Map<string, Ratio[]>();
+/** Its own request: a refusal here must not sign anyone out the way a failed trading call does. */
+const getRatios = async (isin: string, token: string): Promise<Ratio[]> => {
+  const hit = cache.get(isin);
+  if (hit) return hit;
+  const res = await fetch(`https://api.upstox.com/v2/fundamentals/${isin}/key-ratios`, {
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'Api-Version': '2.0' },
+  });
+  if (!res.ok) throw new Error(String(res.status));
+  const data = (await res.json())?.data;
+  const rows = Array.isArray(data) ? data.filter((r: Ratio) => r?.name && r?.company_value) : [];
+  if (rows.length) cache.set(isin, rows);
+  return rows;
+};
+
+const getYear = async (key: string, token: string): Promise<YearRange | null> => {
+  const now = new Date();
+  const from = new Date(now.getTime() - 365 * 86_400_000);
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  const res = await upstoxApi.getHistoricalData(token, key, 'day', day(from), day(now));
+  const rows: any[] = (res?.data?.candles ?? []).filter((c: any) => c?.[4] > 0);
+  if (!rows.length) return null;
+  return {
+    low: Math.min(...rows.map((c) => c[3])),
+    high: Math.max(...rows.map((c) => c[2])),
+    last: rows[0][4],
+    first: rows[rows.length - 1][4],
+  };
+};
+
+const money = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
 export const FundamentalsWidget: React.FC = () => {
   const { selectedSymbol: globalSymbol } = useSelectionStore();
-  const [localSymbol, setLocalSymbol] = React.useState<any>(null);
-  
-  const activeSymbol = localSymbol || globalSymbol || NIFTY_50;
-  const { prices, setInstrumentMeta } = useUpstoxStore();
+  const [localSymbol, setLocalSymbol] = useState<any>(null);
+  const { prices, setInstrumentMeta, accessToken } = useUpstoxStore();
 
-  const ltp = useMemo(() => {
-    if (!activeSymbol) return 0;
-    return prices[activeSymbol.instrument_key || '']?.ltp || activeSymbol.ltp || 0;
-  }, [activeSymbol, prices]);
+  const symbol = localSymbol || globalSymbol || NIFTY_50;
+  const key: string = symbol.instrument_key || '';
+  const isin = key.split('|')[1] ?? '';
+  const isCompany = isIsin(isin);
 
-  const displayTicker = useMemo(() => {
-    if (!activeSymbol) return '';
-    return getDisplayTicker({
-      ticker: activeSymbol.ticker,
-      name: activeSymbol.name,
-      instrumentKey: activeSymbol.instrument_key,
+  const [ratios, setRatios] = useState<Ratio[]>([]);
+  const [year, setYear] = useState<YearRange | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setRatios([]);
+    setYear(null);
+    if (!key || !accessToken) return;
+    let stale = false;
+    setLoading(true);
+    Promise.allSettled([
+      isCompany ? getRatios(isin, accessToken) : Promise.resolve([]),
+      getYear(key, accessToken),
+    ]).then(([r, y]) => {
+      if (stale) return;
+      if (r.status === 'fulfilled') setRatios(r.value);
+      if (y.status === 'fulfilled') setYear(y.value);
+      setLoading(false);
     });
-  }, [activeSymbol]);
+    return () => { stale = true; };
+  }, [key, isin, isCompany, accessToken]);
 
-  const displayName = useMemo(() => {
-    if (!activeSymbol) return '';
-    if (isIsin(activeSymbol.ticker)) return 'EQUITY_INTELLIGENCE';
-    const resolvedName = getDisplayName({
-      ticker: activeSymbol.ticker,
-      name: activeSymbol.name,
-      instrumentKey: activeSymbol.instrument_key,
-      fallback: 'INSTRUMENT OVERVIEW',
-    });
-    return resolvedName === displayTicker ? 'INSTRUMENT OVERVIEW' : resolvedName;
-  }, [activeSymbol, displayTicker]);
+  const ticker = getDisplayTicker({ ticker: symbol.ticker, name: symbol.name, instrumentKey: key });
+  const name = getDisplayName({ ticker: symbol.ticker, name: symbol.name, instrumentKey: key });
+  const price = Number(prices[key]?.ltp || symbol.ltp || year?.last || 0);
+  const change = year && price ? (price / year.first - 1) * 100 : null;
+  const low = year ? Math.min(year.low, price || year.low) : 0;
+  const high = year ? Math.max(year.high, price || year.high) : 0;
+  const spot = year && high > low ? ((price - low) / (high - low)) * 100 : 50;
 
-  const [data, setData] = React.useState<any>(null);
-  const [isLoading, setIsLoading] = React.useState(false);
-
-    React.useEffect(() => {
-    if (!activeSymbol?.ticker) return;
-    
-    const fetchTradient = async () => {
-      setIsLoading(true);
-      setData(null); 
-      try {
-        let ticker = activeSymbol.ticker.split('|').pop() || activeSymbol.ticker;
-        ticker = ticker.toUpperCase().replace(/\s+/g, '');
-        if (ticker === 'NIFTY50') ticker = 'NIFTY';
-        if (ticker === 'NIFTYBANK') ticker = 'BANKNIFTY';
-        if (ticker === 'NIFTYFINSERVICE') ticker = 'FINNIFTY';
-        
-        const resp = await axios.get(`https://api.tradient.org/v1/api/market/fundamentals`, {
-            params: { symbol: ticker }
-        });
-        if (resp.data?.data) setData(resp.data.data);
-      } catch (err: any) {
-        console.error('Tradient fetch failed:', err.message);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchTradient();
-  }, [activeSymbol]);
-
-  const fundamentals = useMemo(() => {
-    if (!data) return null;
-    return {
-        marketCap: data.market_cap || '---',
-        pe: data.pe_ratio || '---',
-        pb: data.pb_ratio || '---',
-        divYield: data.dividend_yield ? `${data.dividend_yield}%` : '---',
-        beta: data.beta || '---',
-        eps: data.eps || '---',
-        high52: data.high_52week || '---',
-        low52: data.low_52week || '---',
-        roe: data.roe || '---',
-        sector: data.sector || 'GENERAL'
-    };
-  }, [data]);
+  const small: React.CSSProperties = { fontSize: TYPE.size.sm, color: COLOR.text.muted };
 
   return (
     <WidgetShell>
-        <WidgetShell.Toolbar style={{ height: 'auto', padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ fontSize: '14px', fontWeight: TYPE.weight.black, color: COLOR.text.primary, letterSpacing: TYPE.letterSpacing.tight }}>{displayTicker}</span>
-                        <Badge label={activeSymbol.exchange} variant="default" />
-                    </div>
-                    <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.black, letterSpacing: TYPE.letterSpacing.caps }}>{displayName}</span>
-                </div>
-                <div style={{ textAlign: 'right' }}>
-                    <Price value={ltp} size="lg" weight="black" />
-                    <div style={{ fontSize: '10px', color: COLOR.text.muted, fontWeight: TYPE.weight.black, letterSpacing: TYPE.letterSpacing.caps }}>LIVE_EQUITY_FEED</div>
-                </div>
+      <WidgetShell.Toolbar style={{ height: 'auto', padding: '10px 12px', display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: '8px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: TYPE.size.lg, fontWeight: TYPE.weight.bold }}>{ticker}</span>
+              <Badge label={String(symbol.exchange || 'NSE').split('_')[0]} variant="default" />
             </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', borderTop: BORDER.standard, paddingTop: '8px', width: '100%' }}>
-                <WidgetSymbolSearch 
-                    onSelect={(res) => {
-                        setLocalSymbol({ instrument_key: res.instrumentKey, ticker: res.ticker, name: res.name, exchange: res.exchange });
-                        setInstrumentMeta({ [res.instrumentKey]: { ticker: res.ticker, name: res.name, exchange: res.exchange } });
-                    }} 
-                    placeholder="SEARCH_EQUITY..." 
-                />
-                {localSymbol && (
-                    <Button
-                        variant="ghost"
-                        size="xs"
-                        onClick={() => setLocalSymbol(null)}
-                        style={{ color: COLOR.semantic.down }}
-                    >
-                        RESET_GLOBAL
-                    </Button>
-                )}
-            </div>
-        </WidgetShell.Toolbar>
-
-        <div style={{ flex: 1, padding: SPACE[4], overflowY: 'auto', background: COLOR.bg.surface }} className="custom-scrollbar">
-            {isLoading ? (
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: '16px' }}>
-                    <Hourglass size={24} />
-                    <Text size="xs" weight="black">QUERYING_INSTITUTIONAL_DATA...</Text>
-                </div>
-            ) : fundamentals ? (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: SPACE[3] }}>
-                    <MetricCard label="Mkt Cap" value={fundamentals.marketCap} icon={<DollarSign size={13} />} />
-                    <MetricCard label="P/E Ratio" value={fundamentals.pe} icon={<TrendingUp size={13} />} color={COLOR.semantic.info} />
-                    <MetricCard label="P/B Ratio" value={fundamentals.pb} icon={<BarChart3 size={13} />} />
-                    <MetricCard label="Div Yield" value={fundamentals.divYield} icon={<Percent size={13} />} />
-                    <MetricCard label="EPS" value={fundamentals.eps} icon={<Target size={13} />} color={COLOR.semantic.up} />
-                    <MetricCard label="Beta (5Y)" value={fundamentals.beta} icon={<Activity size={13} />} />
-                    <MetricCard label="52W High" value={fundamentals.high52} icon={<TrendingUp size={13} />} color={COLOR.semantic.up} />
-                    <MetricCard label="52W Low" value={fundamentals.low52} icon={<TrendingDown size={13} />} color={COLOR.semantic.down} />
-                    <MetricCard label="ROE%" value={fundamentals.roe} icon={<PieChart size={13} />} />
-                    <MetricCard label="Sector" value={fundamentals.sector} icon={<Shield size={13} />} />
-                    
-                    <GroupBox
-                        label={
-                            <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                <Info size={12} color={COLOR.semantic.info} />
-                                <Text size="xs" weight="black" color="info" preserveCase>MARKET_INTELLIGENCE</Text>
-                            </span>
-                        }
-                        style={{ gridColumn: 'span 2' }}
-                    >
-                        <Text size="xs" color="secondary" weight="bold">The above data is sourced from global institutional providers. Coverage is focused on major indices and primary equity tickers.</Text>
-                    </GroupBox>
-                </div>
-            ) : (
-                <EmptyState
-                    icon={<Search size={24} />}
-                    message="DATA_UNAVAILABLE"
-                    subMessage={`NO FUNDAMENTAL DATA FOR ${displayTicker}. ASSET MAY BE A NON-EQUITY INSTRUMENT OR OUTSIDE ANALYTICS COVERAGE.`}
-                />
-            )}
+            {name !== ticker && <div style={small}>{name}</div>}
+          </div>
+          <Price value={price} size="lg" weight="black" />
         </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <WidgetSymbolSearch
+            onSelect={(res) => {
+              setLocalSymbol({ instrument_key: res.instrumentKey, ticker: res.ticker, name: res.name, exchange: res.exchange });
+              setInstrumentMeta({ [res.instrumentKey]: { ticker: res.ticker, name: res.name, exchange: res.exchange } });
+            }}
+            placeholder="Look up another stock"
+          />
+          {localSymbol && <Button size="sm" variant="ghost" onClick={() => setLocalSymbol(null)}>Reset</Button>}
+        </div>
+      </WidgetShell.Toolbar>
 
-        <Frame variant="status" style={{ padding: '8px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Activity size={12} color={fundamentals ? COLOR.semantic.up : COLOR.text.muted} />
-                <span style={{ fontSize: '10px', color: COLOR.text.muted, fontWeight: TYPE.weight.black, letterSpacing: TYPE.letterSpacing.caps }}>{fundamentals ? 'DATA_SYNC_ACTIVE' : 'SYSTEM_IDLE'}</span>
-            </div>
-            <span style={{ fontSize: '10px', fontWeight: TYPE.weight.black, color: COLOR.text.muted, opacity: 0.5, letterSpacing: TYPE.letterSpacing.caps }}>MOD_FUND: V3.2_PRODUCTION</span>
-        </Frame>
+      <div style={{ flex: 1, overflowY: 'auto', padding: SPACE[3], display: 'flex', flexDirection: 'column', gap: SPACE[3] }}>
+        {!accessToken ? (
+          <EmptyState message="Not connected" subMessage="Connect Upstox to see a company's figures." />
+        ) : loading ? (
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}>
+            <Hourglass size={24} /> Loading…
+          </div>
+        ) : !year && !ratios.length ? (
+          <EmptyState message={`Nothing to show for ${ticker}`} subMessage="Upstox has no figures for this one." />
+        ) : (
+          <>
+            {year && (
+              <Frame variant="field" style={{ padding: SPACE[3] }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '14px' }}>
+                  <span style={small}>Past year</span>
+                  {change != null && (
+                    <strong style={{ color: change >= 0 ? COLOR.semantic.up : COLOR.semantic.down, fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm }}>
+                      {change >= 0 ? '+' : '−'}{Math.abs(change).toFixed(1)}%
+                    </strong>
+                  )}
+                </div>
+                <div style={{ position: 'relative', height: '8px', background: COLOR.bg.elevated, border: BORDER.standard }}>
+                  <div title={money(price)} style={{ position: 'absolute', left: `calc(${spot}% - 5px)`, top: '-5px', width: '10px', height: '16px', background: COLOR.semantic.info }} />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '10px', fontFamily: TYPE.family.mono, fontSize: TYPE.size.sm }}>
+                  <span>Low {money(low)}</span>
+                  <span>High {money(high)}</span>
+                </div>
+              </Frame>
+            )}
+
+            {ratios.length > 0 && (
+              <Frame variant="field" style={{ display: 'block' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: TYPE.size.sm }}>
+                  <thead>
+                    <tr style={{ color: COLOR.text.muted, textAlign: 'right' }}>
+                      <th style={{ textAlign: 'left', padding: '8px 10px', fontWeight: 400 }}>Figure</th>
+                      <th style={{ padding: '8px 10px', fontWeight: 400 }}>Company</th>
+                      <th style={{ padding: '8px 10px', fontWeight: 400 }}>Sector</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ratios.map((r) => (
+                      <tr key={r.name} style={{ borderTop: BORDER.standard }}>
+                        <td style={{ padding: '8px 10px' }}>
+                          <strong>{r.name}</strong>
+                          {MEANING[r.name] && <div style={{ ...small, fontSize: TYPE.size.xs }}>{MEANING[r.name]}</div>}
+                        </td>
+                        <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: TYPE.family.mono, fontWeight: TYPE.weight.bold }}>{r.company_value}</td>
+                        <td style={{ padding: '8px 10px', textAlign: 'right', fontFamily: TYPE.family.mono, color: COLOR.text.muted }}>{r.sector_value ?? '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </Frame>
+            )}
+            {isCompany && !ratios.length && <div style={small}>Upstox has no company ratios for this one.</div>}
+          </>
+        )}
+      </div>
     </WidgetShell>
   );
 };
