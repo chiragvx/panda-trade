@@ -4,11 +4,12 @@ import { useUpstoxStore } from '../../store/useUpstoxStore';
 import { useLayoutStore, useSelectionStore } from '../../store/useStore';
 import { COLOR, TYPE, LAYOUT, SPACE } from '../../ds/tokens';
 import { Text } from '../../ds/components/Text';
+import { EmptyState } from '../../ds/components/EmptyState';
 import { Toolbar } from '../../ds/components/Toolbar';
 import { motion } from 'framer-motion';
 
 export const HeatmapWidget: React.FC = () => {
-  const { holdings } = useUpstoxStore();
+  const { holdings, accessToken } = useUpstoxStore();
   const { openHoldingDetails, openOrderModal } = useLayoutStore();
   const { setSelectedSymbol } = useSelectionStore();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -34,11 +35,11 @@ export const HeatmapWidget: React.FC = () => {
         const qty = Number(h.quantity || 0);
         const avg = Number(h.average_price || 0);
         const ltp = Number(h.last_price || 0);
-        const investment = qty * avg;
+        const investment = qty * (ltp || avg);
         const pnl = Number(h.pnl || 0);
-        const pnlPct = investment > 0 ? (pnl / investment) * 100 : 0;
+        const pnlPct = qty * avg > 0 ? (pnl / (qty * avg)) * 100 : 0;
         return { ...h, investment, pnlPct };
-    }).sort((a, b) => b.investment - a.investment);
+    }).filter(h => h.investment > 0).sort((a, b) => b.investment - a.investment);
   }, [holdings]);
 
   const treemapData = useMemo(() => {
@@ -102,7 +103,7 @@ export const HeatmapWidget: React.FC = () => {
     const absPct = Math.abs(pct);
     const opacity = Math.min(0.2 + (absPct / 20), 0.7); 
     const color = pct > 0 ? COLOR.semantic.up : COLOR.semantic.down;
-    return `${color}${Math.round(opacity * 255).toString(16).padStart(2, '0')}`;
+    return `color-mix(in srgb, ${color} ${Math.round(opacity * 100)}%, ${COLOR.bg.canvas})`;
   };
 
   return (
@@ -129,6 +130,14 @@ export const HeatmapWidget: React.FC = () => {
        </Toolbar>
 
        <Frame ref={containerRef} variant="field" shadow style={{ flex: 1, position: 'relative' }}>
+            {data.length === 0 && (
+                <div style={{ position: 'absolute', inset: 0, display: 'flex' }}>
+                    <EmptyState
+                        message={accessToken ? 'No holdings yet' : 'Not connected'}
+                        subMessage={accessToken ? 'Shares you hold will show up here as tiles.' : 'Connect Upstox to see your holdings as a map.'}
+                    />
+                </div>
+            )}
             {treemapData.map((h, i) => {
                 const color = getHeatColor(h.pnlPct);
                 const isLoss = h.pnl < 0;
@@ -142,7 +151,7 @@ export const HeatmapWidget: React.FC = () => {
                         onClick={() => openHoldingDetails(h)}
                         style={{
                             position: 'absolute', background: color, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                            cursor: 'pointer', overflow: 'hidden', border: '0.2px solid rgba(0,0,0,1)'
+                            cursor: 'pointer', overflow: 'hidden', border: `1px solid ${COLOR.bg.canvas}`
                         }}
                     >
                         {showDetails && (

@@ -59,7 +59,7 @@ const STATIC_COMMANDS: PaletteCommand[] = [
     run: () => {
       const { selectedSymbol } = useSelectionStore.getState();
       if (!selectedSymbol?.instrument_key) {
-        (window as any).targetWidget?.('orderEntry', 'ORDER_ENTRY');
+        (window as any).targetWidget?.('orderEntry');
         return;
       }
       useConditionalOrderStore.getState().open({
@@ -122,7 +122,7 @@ const WIDGET_COMMANDS: PaletteCommand[] = Object.values(WIDGET_REGISTRY).map((w)
   label: `Open ${w.displayName}`,
   category: 'Widgets',
   keywords: w.category,
-  run: () => (window as any).addNodeToLayout(w.id, w.displayName),
+  run: () => (window as any).targetWidget?.(w.id),
 }));
 
 // One "Theme: <label>" command per react95 theme — same registry themes.ts already exposes to

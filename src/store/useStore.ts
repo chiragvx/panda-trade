@@ -14,6 +14,8 @@ export const useSelectionStore = create<SelectionStore>((set) => ({
 export type DetailsItemType = 'order' | 'position' | 'holding';
 export interface DetailsItem { type: DetailsItemType; data: any; }
 
+export interface OrderPrefill { quantity?: number; product?: 'I' | 'D'; }
+
 interface LayoutStore {
   pinnedTabsets: Record<string, boolean>;
   activeTabsetId: string | null;
@@ -22,7 +24,9 @@ interface LayoutStore {
   detailsItem: DetailsItem | null;
   togglePin: (tabsetId: string) => void;
   setActiveTabsetId: (id: string | null) => void;
-  openOrderModal: (mode: 'BUY' | 'SELL') => void;
+  /** What a Buy or Exit button wants filled in; `n` changes on every click so repeats still apply. */
+  orderPrefill: OrderPrefill & { n: number; key?: string };
+  openOrderModal: (mode: 'BUY' | 'SELL', prefill?: OrderPrefill) => void;
   openModifyModal: (order: any) => void;
   openOrderDetails: (order: any) => void;
   openHoldingDetails: (holding: any) => void;
@@ -55,13 +59,14 @@ export const useLayoutStore = create<LayoutStore>((set) => ({
     set({ detailsItem: { type: 'position', data: position } });
     (window as any).targetWidget?.('details', 'Details');
   },
-  openOrderModal: (mode) => {
-    set({ orderMode: mode, editingOrder: null });
-    (window as any).targetWidget?.('orderEntry', 'ORDER_ENTRY');
+  orderPrefill: { n: 0 },
+  openOrderModal: (mode, prefill = {}) => {
+    set((s) => ({ orderMode: mode, editingOrder: null, orderPrefill: { ...prefill, key: useSelectionStore.getState().selectedSymbol?.instrument_key, n: s.orderPrefill.n + 1 } }));
+    (window as any).targetWidget?.('orderEntry');
   },
   openModifyModal: (order) => {
     set({ orderMode: order.side, editingOrder: order });
-    (window as any).targetWidget?.('orderEntry', 'ORDER_MODIFICATION');
+    (window as any).targetWidget?.('orderEntry');
   },
   openOrderDetails: (order) => {
     set({ detailsItem: { type: 'order', data: order } });
@@ -122,7 +127,7 @@ export const useWatchlistStore = create<WatchlistStore>()(
       })),
       deleteWatchlist: (id) => set((state) => ({
         watchlists: state.watchlists.filter(w => w.id !== id),
-        activeWatchlistId: state.activeWatchlistId === id ? (state.watchlists[0]?.id || '') : state.activeWatchlistId
+        activeWatchlistId: state.activeWatchlistId === id ? (state.watchlists.find(w => w.id !== id)?.id || '') : state.activeWatchlistId
       })),
       renameWatchlist: (id, name) => set((state) => ({
         watchlists: state.watchlists.map(w => w.id === id ? { ...w, name } : w)

@@ -15,6 +15,7 @@ import { upstoxSearch, UpstoxSearchResult } from '../../services/upstoxSearch';
 import { BarChart2, LineChart, X, Trash2, Eye, EyeOff, Search, Plus } from 'lucide-react';
 import { KLineChart } from './KLineChart';
 import { upstoxApi } from '../../services/upstoxApi';
+import { useNavigate } from 'react-router-dom';
 import { format, subDays, startOfYear, differenceInDays } from 'date-fns';
 
 import {
@@ -24,7 +25,7 @@ import {
 } from '../../utils/ta';
 
 const COMPARE_COLORS = [
-  '#4a9eff', '#2a6ab5', '#7bb8f5', '#1a4a85', '#98cbff', '#4466aa',
+  '#e8710a', '#9334e6', '#12a39a', '#d01884', '#b08900', '#5f7f1f',
 ];
 
 interface CompareSymbol {
@@ -327,8 +328,10 @@ const SeriesLegend: React.FC<SeriesLegendProps> = ({
 export const ChartWidget: React.FC = () => {
   const { prices, setInstrumentMeta, accessToken } = useUpstoxStore();
   const { selectedSymbol } = useSelectionStore();
+  const navigate = useNavigate();
 
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [chartData, setChartData] = useState<any[]>([]);
   const [activePreset, setActivePreset] = useState<RangePreset>(RANGE_PRESETS[0]);
   const [interval, setInterval] = useState('1minute');
@@ -417,7 +420,7 @@ export const ChartWidget: React.FC = () => {
     const id = `${type}_${period}_${Date.now()}`;
     const COLOR_MAP: Record<string, string> = {
       SMA: '#3b82f6', EMA: '#fbbf24', RSI: '#ec4899',
-      BB: '#a855f7', MACD: '#06b6d4', VWAP: '#ffffff',
+      BB: '#a855f7', MACD: '#06b6d4', VWAP: '#f97316',
       STOCH: '#10b981', ATR: '#f43f5e',
     };
     const PANE_MAP: Record<string, 'main' | 'own'> = { RSI: 'own', MACD: 'own', STOCH: 'own', ATR: 'own' };
@@ -431,10 +434,19 @@ export const ChartWidget: React.FC = () => {
 
   useEffect(() => {
     if (!accessToken || compareSymbols.length === 0) { setChartData([]); setCompareDataMap({}); return; }
+    let stale = false;
     const fetchData = async () => {
       setLoading(true);
+      setFailed(false);
       const toDate = format(new Date(), 'yyyy-MM-dd');
-      const fromDate = format(subDays(new Date(), daysBack), 'yyyy-MM-dd');
+      // Short intraday ranges reach back past weekends and holidays, then keep the last sessions;
+      // daily and monthly candles need enough days to draw more than one bar.
+      const intraday = interval.includes('minute');
+      const span = intraday ? Math.max(daysBack, daysBack <= 3 ? daysBack + 6 : 0)
+        : Math.max(daysBack, interval === 'month' ? 730 : 10);
+      const sessions = intraday && daysBack <= 3 ? daysBack : Infinity;
+      const fromDate = format(subDays(new Date(), span), 'yyyy-MM-dd');
+      let mainLoaded = false;
       const newMap: Record<string, any[]> = {};
       await Promise.all(compareSymbols.map(async (sym, index) => {
         try {
@@ -450,15 +462,25 @@ export const ChartWidget: React.FC = () => {
             for (let i = 0; i < mapped.length; i++) {
               if (i === 0 || mapped[i].time > mapped[i - 1].time) deduped.push(mapped[i]);
             }
-            if (index === 0) setChartData(deduped);
-            else newMap[sym.instrument_key] = deduped.map(d => ({ time: d.time, close: d.close }));
+            let kept = deduped;
+            if (Number.isFinite(sessions)) {
+              const day = (t: number) => Math.floor((t + 19800) / 86400);
+              const days = [...new Set(deduped.map(d => day(d.time)))].slice(-sessions);
+              kept = deduped.filter(d => days.includes(day(d.time)));
+            }
+            if (stale) return;
+            if (index === 0) { mainLoaded = kept.length > 0; setChartData(kept); }
+            else newMap[sym.instrument_key] = kept.map(d => ({ time: d.time, close: d.close }));
           }
         } catch {}
       }));
+      if (stale) return;
+      if (!mainLoaded) { setChartData([]); setFailed(true); }
       setCompareDataMap(newMap);
       setLoading(false);
     };
     fetchData();
+    return () => { stale = true; };
   }, [compareSymbols, interval, daysBack, accessToken]);
 
   // ─── derived series data ──────────────────────────────────────────────────────
@@ -507,7 +529,7 @@ export const ChartWidget: React.FC = () => {
 
   const comparisonProps = useMemo(() => compareSymbols.slice(1)
     .filter(s => !s.hidden)
-    .map((s, idx) => ({
+    .map((s) => ({
       id: s.instrument_key,
       ticker: s.ticker,
       color: COMPARE_COLORS[compareSymbols.slice(1).indexOf(s) % COMPARE_COLORS.length],
@@ -624,7 +646,7 @@ export const ChartWidget: React.FC = () => {
             style={{ display: 'inline-flex', alignItems: 'center', gap: SPACE[1], color: activeIndicators.length > 0 ? COLOR.semantic.info : COLOR.text.secondary }}
           >
             <span style={{ fontStyle: 'italic', fontFamily: 'serif', fontSize: '13px', lineHeight: 1 }}>ƒx</span>
-            {activeIndicators.length > 0 ? `Ind (${activeIndicators.length})` : 'Indicators'}
+            {activeIndicators.length > 0 ? `Indicators (${activeIndicators.length})` : 'Indicators'}
           </Button>
           {showIndicatorMenu && (
             <>
@@ -658,8 +680,8 @@ export const ChartWidget: React.FC = () => {
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {!accessToken ? (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '16px' }}>
-            <Text color="muted" weight="bold">Api disconnected</Text>
-            <Button size="sm" variant="primary" onClick={() => (window as any).replaceTab?.('api')}>Connect api</Button>
+            <Text color="muted" weight="bold">Connect Upstox to see charts</Text>
+            <Button size="sm" variant="primary" onClick={() => navigate('/api')}>Connect</Button>
           </div>
         ) : (
           <>
@@ -674,6 +696,11 @@ export const ChartWidget: React.FC = () => {
                 interval={interval}
                 range={activePreset.range}
               />
+              {failed && !loading && (
+                <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+                  <Text color="muted" weight="bold">No price history for {displayTicker} over this range</Text>
+                </div>
+              )}
               {/* Floating series legend */}
               <SeriesLegend
                 compareSymbols={compareSymbols}

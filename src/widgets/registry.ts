@@ -154,24 +154,13 @@ export const WIDGET_REGISTRY: Record<string, WidgetConfig> = {
   },
   'options-chain': {
     id: 'options-chain',
-    displayName: 'Options Chain',
+    displayName: 'Option Chain',
     icon: 'Link',
     shortcut: 'Alt+O',
     singleton: false,
     category: 'Options',
     presentation: createWidgetPresentation('table', {
       branding: { iconKey: 'Link', tone: 'accent' },
-    }),
-  },
-  portfolio: {
-    id: 'portfolio',
-    displayName: 'Portfolio',
-    icon: 'PieChart',
-    shortcut: 'F12',
-    singleton: true,
-    category: 'Account',
-    presentation: createWidgetPresentation('account', {
-      branding: { iconKey: 'PieChart', tone: 'semantic' },
     }),
   },
   positions: {
@@ -296,19 +285,6 @@ export const WIDGET_REGISTRY: Record<string, WidgetConfig> = {
       header: { mode: 'minimal', icon: 'hide', logo: 'hide', subtitle: 'hide', actions: 'none' },
       branding: { iconKey: 'Type', tone: 'neutral' },
       emptyState: 'minimal',
-    }),
-  },
-  'shipping-traffic': {
-    id: 'shipping-traffic',
-    displayName: 'Shipping Traffic',
-    icon: 'Anchor',
-    shortcut: '',
-    singleton: true,
-    category: 'Institutional Intel',
-    presentation: createWidgetPresentation('canvas', {
-      header: { mode: 'stacked', icon: 'show', logo: 'hide', subtitle: 'show', actions: 'minimal' },
-      branding: { iconKey: 'Anchor', tone: 'accent' },
-      emptyState: 'canvas',
     }),
   },
   'air-traffic': {

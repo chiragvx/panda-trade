@@ -12,6 +12,7 @@ import { Change } from '../../ds/components/Change';
 import { Text } from '../../ds/components/Text';
 import { SegmentedControl } from '../../ds/components/SegmentedControl';
 import { Tooltip } from '../../ds/components/Tooltip';
+import { EmptyState } from '../../ds/components/EmptyState';
 import { useSelectionStore } from '../../store/useStore';
 
 const CORE_ETFS = [
@@ -78,9 +79,9 @@ export const ETFScanner: React.FC = () => {
                 const batch = combined.slice(0, 50);
                 setEtfs(batch.map(i => ({
                     ...i,
-                    ltp: Math.random() * 500 + 50,
-                    pChange: 0,
-                    volume: 0,
+                    ltp: 0,
+                    pChange: null,
+                    volume: null,
                     high: 0,
                     low: 0
                 })));
@@ -163,10 +164,16 @@ export const ETFScanner: React.FC = () => {
         });
     };
 
+    const pick = (item: any) => setSelectedSymbol({
+        ticker: item.trading_symbol, name: item.name || item.trading_symbol, exchange: item.exchange || 'NSE',
+        instrument_key: item.instrument_key, ltp: item.ltp, change: 0, changePct: item.pChange || 0,
+        volume: item.volume || 0, open: 0, high: item.high, low: item.low, close: 0,
+    });
+
     const columns = useMemo(() => [
         {
             key: 'name',
-            label: 'ASSET_NAME',
+            label: 'Fund',
             width: 180,
             sortable: true,
             render: (val: string, item: any) => (
@@ -190,7 +197,7 @@ export const ETFScanner: React.FC = () => {
             align: 'right' as const,
             width: 80,
             sortable: true,
-            render: (val: number) => <Change value={val} format="percent" size="sm" />
+            render: (val: number | null) => val === null ? <span style={{ color: COLOR.text.muted }}>—</span> : <Change value={val} format="percent" size="sm" />
         },
         {
             key: 'volume',
@@ -198,9 +205,9 @@ export const ETFScanner: React.FC = () => {
             align: 'right' as const,
             width: 80,
             sortable: true,
-            render: (val: number) => (
+            render: (val: number | null) => (
                 <span style={{ fontSize: '11px', color: COLOR.text.muted }}>
-                    {val > 1000000 ? `${(val / 1000000).toFixed(1)}M` : val > 1000 ? `${(val / 1000).toFixed(1)}K` : val}
+                    {val === null ? '—' : val > 1000000 ? `${(val / 1000000).toFixed(1)}M` : val > 1000 ? `${(val / 1000).toFixed(1)}K` : val}
                 </span>
             )
         },
@@ -213,14 +220,14 @@ export const ETFScanner: React.FC = () => {
                 <HoverActions 
                     isVisible={hoveredRow === index}
                     position="sticky"
-                    onBuy={() => { setSelectedSymbol(item); openOrderModal('BUY'); }}
-                    onSell={() => { setSelectedSymbol(item); openOrderModal('SELL'); }}
-                    onChart={() => { setSelectedSymbol(item); (window as any).targetWidget('chart'); }}
-                    onInfo={() => { setSelectedSymbol(item); (window as any).replaceTab('fundamentals'); }}
+                    onBuy={() => { pick(item); openOrderModal('BUY'); }}
+                    onSell={() => { pick(item); openOrderModal('SELL'); }}
+                    onChart={() => { pick(item); (window as any).targetWidget?.('chart'); }}
+                    onInfo={() => { pick(item); (window as any).targetWidget?.('fundamentals'); }}
                     extraActions={
                         <Tooltip content="Option Chain" position="left">
                             <button 
-                                onClick={(e) => { e.stopPropagation(); setSelectedSymbol(item); (window as any).replaceTab('options-chain'); }}
+                                onClick={(e) => { e.stopPropagation(); pick(item); (window as any).targetWidget?.('options-chain'); }}
                                 style={{ 
                                     width: '32px', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
                                     border: 'none', background: 'transparent', color: COLOR.text.muted, cursor: 'pointer',
@@ -242,14 +249,14 @@ export const ETFScanner: React.FC = () => {
                 <div style={{ display: 'flex', alignItems: 'center', width: '100%', gap: '12px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <Layers size={14} color={COLOR.semantic.info} />
-                        <Text size="xs" weight="black" style={{ letterSpacing: TYPE.letterSpacing.caps }}>ETF_SCANNER</Text>
+                        <Text size="xs" weight="black" style={{ letterSpacing: TYPE.letterSpacing.caps }}>ETFs</Text>
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1 }}>
                         <Search size={12} color={COLOR.text.muted} style={{ flexShrink: 0 }} />
                         <TextInput
                             fullWidth
-                            placeholder="SEARCH_INDEX_FUNDS..."
+                            placeholder="Filter by name"
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
@@ -260,9 +267,9 @@ export const ETFScanner: React.FC = () => {
                         value={filterType}
                         onChange={(v) => setFilterType(v as 'all' | 'gainers' | 'losers')}
                         options={[
-                            { label: 'all', value: 'all' },
-                            { label: 'gainers', value: 'gainers' },
-                            { label: 'losers', value: 'losers' },
+                            { label: 'All', value: 'all' },
+                            { label: 'Gainers', value: 'gainers' },
+                            { label: 'Losers', value: 'losers' },
                         ]}
                     />
                 </div>
@@ -272,8 +279,14 @@ export const ETFScanner: React.FC = () => {
                 {isLoading ? (
                     <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}>
                         <Hourglass size={14} />
-                        <Text size="xs" color="muted" weight="bold">INITIALIZING_ETF_DATABASE...</Text>
+                        <Text size="xs" color="muted" weight="bold">Finding ETFs…</Text>
                     </div>
+                ) : filteredData.length === 0 ? (
+                    <EmptyState
+                        icon={<Layers size={32} />}
+                        message={!accessToken ? 'Not connected' : etfs.length ? 'No matches' : 'No ETFs found'}
+                        subMessage={!accessToken ? 'Connect Upstox to load ETFs.' : etfs.length ? 'Try another name or filter.' : 'Upstox returned no ETFs. Reopen this tab to try again.'}
+                    />
                 ) : (
                     <DataTable 
                         data={filteredData}
@@ -282,7 +295,7 @@ export const ETFScanner: React.FC = () => {
                         onRowMouseEnter={(_, idx) => setHoveredRow(idx)}
                         onRowMouseLeave={() => setHoveredRow(null)}
                         stickyLastColumn={true}
-                        onRowClick={(item) => setSelectedSymbol(item)}
+                        onRowClick={pick}
                         sortCol={sort?.col}
                         sortDir={sort?.dir}
                         onSort={handleSort}
@@ -294,10 +307,9 @@ export const ETFScanner: React.FC = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Info size={12} color={COLOR.text.muted} />
                     <Text size="xs" color="muted" weight="bold">
-                        FOUND {filteredData.length} ACTIVE LIQUID ASSETS
+                        {filteredData.length} {filteredData.length === 1 ? 'fund' : 'funds'}
                     </Text>
                 </div>
-                <Text size="xs" color="muted" weight="bold">UPSTOX_V2_REALTIME</Text>
             </Frame>
         </WidgetShell>
     );

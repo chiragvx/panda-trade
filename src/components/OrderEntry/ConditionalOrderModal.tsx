@@ -60,9 +60,9 @@ export const ConditionalOrderModal: React.FC = () => {
   if (!prefill) return null;
 
   const handleSubmit = async () => {
-    if (!accessToken) { addToast('REJECTED: LIVE BROKER CONNECTION REQUIRED', 'error'); return; }
+    if (!accessToken) { addToast('Connect Upstox to place orders', 'error'); return; }
     const entry = parseFloat(entryPrice);
-    if (!entry || entry <= 0) { addToast('REJECTED: INVALID ENTRY TRIGGER', 'error'); return; }
+    if (!entry || entry <= 0) { addToast('Enter a trigger price', 'error'); return; }
 
     const rules: any[] = [
       { strategy: 'ENTRY', trigger_type: entryDirection, trigger_price: entry },
@@ -71,12 +71,12 @@ export const ConditionalOrderModal: React.FC = () => {
     if (mode === 'MULTIPLE') {
       const target = parseFloat(targetPrice);
       const stop = parseFloat(stopPrice);
-      if (!target || !stop) { addToast('REJECTED: TARGET AND STOP-LOSS ARE BOTH REQUIRED FOR A MULTI-LEG GTT', 'error'); return; }
+      if (!target || !stop) { addToast('Enter both a target and a stop-loss price', 'error'); return; }
       rules.push({ strategy: 'TARGET', trigger_type: 'IMMEDIATE', trigger_price: target });
       const stopRule: any = { strategy: 'STOPLOSS', trigger_type: 'IMMEDIATE', trigger_price: stop };
       if (trailing) {
         const gap = parseFloat(trailingGap);
-        if (!gap || gap <= 0) { addToast('REJECTED: TRAILING GAP MUST BE A POSITIVE NUMBER', 'error'); return; }
+        if (!gap || gap <= 0) { addToast('Enter a trailing gap above zero', 'error'); return; }
         stopRule.trailing_gap = gap;
       }
       rules.push(stopRule);
@@ -93,13 +93,13 @@ export const ConditionalOrderModal: React.FC = () => {
         rules,
       });
       if (res.status === 'success') {
-        addToast(`${side} GTT PLACED • ${prefill.ticker}`, 'success');
+        addToast(`Conditional ${side === 'BUY' ? 'buy' : 'sell'} placed: ${prefill.ticker}`, 'success');
         close();
       } else {
-        addToast(`GTT REJECTED: ${res.errors?.[0]?.message || 'Broker side error'}`, 'error');
+        addToast(res.errors?.[0]?.message || 'Upstox rejected the order', 'error');
       }
     } catch (err: any) {
-      addToast(`NETWORK ERROR: ${err.response?.data?.errors?.[0]?.message || err.message || 'Broker gateway timeout'}`, 'error');
+      addToast(err.response?.data?.errors?.[0]?.message || "Couldn't reach Upstox", 'error');
     } finally {
       setSubmitting(false);
     }
@@ -119,9 +119,9 @@ export const ConditionalOrderModal: React.FC = () => {
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             style={{
               position: 'absolute',
-              left: 'calc(50% - 220px)',
-              top: '18%',
-              width: '440px',
+              left: 'max(8px, calc(50% - 220px))',
+              top: 'min(18%, 120px)',
+              width: 'min(440px, calc(100vw - 16px))',
               pointerEvents: 'auto',
             }}
           >
@@ -133,7 +133,7 @@ export const ConditionalOrderModal: React.FC = () => {
               >
                 <span style={{ display: 'flex', alignItems: 'center', gap: SPACE[2] }}>
                   <Target size={14} />
-                  CONDITIONAL_ORDER • {prefill.ticker}
+                  Conditional order: {prefill.ticker}
                 </span>
                 <Button square size="sm" onClick={close} aria-label="Close">
                   <X size={12} />
@@ -145,15 +145,15 @@ export const ConditionalOrderModal: React.FC = () => {
                   <div>
                     <div style={captionStyle}>Side</div>
                     <div style={{ display: 'flex', gap: '2px' }}>
-                      <Button variant="thin" active={side === 'BUY'} onClick={() => setSide('BUY')} style={{ color: COLOR.semantic.up, fontWeight: TYPE.weight.bold }}>BUY</Button>
-                      <Button variant="thin" active={side === 'SELL'} onClick={() => setSide('SELL')} style={{ color: COLOR.semantic.down, fontWeight: TYPE.weight.bold }}>SELL</Button>
+                      <Button variant="thin" active={side === 'BUY'} onClick={() => setSide('BUY')} style={{ color: COLOR.semantic.up, fontWeight: TYPE.weight.bold }}>Buy</Button>
+                      <Button variant="thin" active={side === 'SELL'} onClick={() => setSide('SELL')} style={{ color: COLOR.semantic.down, fontWeight: TYPE.weight.bold }}>Sell</Button>
                     </div>
                   </div>
                   <div>
                     <div style={captionStyle}>Product</div>
                     <div style={{ display: 'flex', gap: '2px' }}>
-                      <Button variant="thin" active={product === 'I'} onClick={() => setProduct('I')}>MIS</Button>
-                      <Button variant="thin" active={product === 'D'} onClick={() => setProduct('D')}>CNC</Button>
+                      <Button variant="thin" active={product === 'I'} onClick={() => setProduct('I')}>Intraday</Button>
+                      <Button variant="thin" active={product === 'D'} onClick={() => setProduct('D')}>Delivery</Button>
                     </div>
                   </div>
                   <div>
@@ -162,20 +162,20 @@ export const ConditionalOrderModal: React.FC = () => {
                   </div>
                 </div>
 
-                <FormField label="Rule Type" hint={mode === 'SINGLE' ? 'Places the order once the entry trigger is hit.' : 'Adds a target and stop-loss leg, evaluated once the entry fills.'}>
+                <FormField label="Type" hint={mode === 'SINGLE' ? 'Places the order once the entry trigger is hit.' : 'Adds a target and stop-loss leg, evaluated once the entry fills.'}>
                   <SegmentedControl
                     size="sm"
                     value={mode}
                     onChange={(v) => setMode(v as 'SINGLE' | 'MULTIPLE')}
                     options={[
-                      { label: 'Entry Only', value: 'SINGLE' },
-                      { label: 'Entry + Target + SL', value: 'MULTIPLE' },
+                      { label: 'Entry only', value: 'SINGLE' },
+                      { label: 'Entry, target and stop', value: 'MULTIPLE' },
                     ]}
                   />
                 </FormField>
 
                 <div style={{ display: 'flex', gap: SPACE[3], alignItems: 'flex-end' }}>
-                  <FormField label="Entry Trigger" style={{ flex: 1 }}>
+                  <FormField label="Buy or sell when price goes" style={{ flex: 1 }}>
                     <SegmentedControl
                       size="sm"
                       value={entryDirection}
@@ -188,11 +188,11 @@ export const ConditionalOrderModal: React.FC = () => {
 
                 {mode === 'MULTIPLE' && (
                   <>
-                    <FormField label="Target Price" hint="Books profit once LTP reaches this level.">
+                    <FormField label="Target price" hint="Takes the profit at this price.">
                       <TextInput value={targetPrice} onChange={(e) => setTargetPrice(e.target.value)} placeholder="Price" style={{ width: '110px' }} />
                     </FormField>
 
-                    <FormField label="Stop-Loss Price">
+                    <FormField label="Stop-loss price">
                       <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[2] }}>
                         <TextInput value={stopPrice} onChange={(e) => setStopPrice(e.target.value)} placeholder="Price" style={{ width: '110px' }} />
                         <Checkbox checked={trailing} onChange={(e) => setTrailing(e.target.checked)} label="Trailing" />
@@ -209,7 +209,7 @@ export const ConditionalOrderModal: React.FC = () => {
                   onClick={handleSubmit}
                   style={{ height: '34px', fontWeight: TYPE.weight.bold, color: submitting ? undefined : (side === 'BUY' ? COLOR.semantic.up : COLOR.semantic.down) }}
                 >
-                  {submitting ? 'SUBMITTING...' : `PLACE ${side} GTT`}
+                  {submitting ? 'Placing…' : `Place conditional ${side === 'BUY' ? 'buy' : 'sell'}`}
                 </Button>
               </WindowContent>
             </Window>

@@ -12,13 +12,11 @@ import * as Icons from 'lucide-react';
 
 import { WatchlistWidget } from './widgets/Watchlist/WatchlistWidget';
 import { ChartWidget } from './widgets/Chart/ChartWidget';
-import { NewsWidget } from './widgets/News/NewsWidget';
 import { OrderEntryWidget } from './widgets/OrderEntry/OrderEntryWidget';
 import { 
   TrendingWidget, 
   PositionsWidget, 
-  OrdersWidget, 
-  PortfolioWidget 
+  OrdersWidget
 } from './widgets/Other/Widgets';
 import UpstoxHoldings from './widgets/upstox/UpstoxHoldings';
 import { GTTOrdersWidget } from './widgets/upstox/GTTOrdersWidget';
@@ -35,7 +33,6 @@ import { MacroNews } from './widgets/News/MacroNews';
 import { Plus, Lock, Unlock, Settings2, RotateCcw, ChevronDown, Maximize2, Minimize2, MoreVertical, X } from 'lucide-react';
 import { OptionChainWidget } from './widgets/OptionChain/OptionChainWidget';
 
-import ShippingTraffic from './widgets/shipping-traffic/ShippingTraffic';
 import AirTraffic from './widgets/air-traffic/AirTraffic';
 import FireMap from './widgets/fire-map/FireMap';
 // Intelligence Widgets Removed Scrapers
@@ -50,8 +47,9 @@ import WorldBankExplorer from './widgets/worldbank/WorldBankExplorer';
 import { useLayoutStore } from './store/useStore';
 import { WidgetStateWrapper } from './components/WidgetStateWrapper';
 import { WIDGET_REGISTRY } from './widgets/registry';
+import { LAYOUT_KEY } from './workspace';
 import { resolveWidgetPresentation } from './widgets/presentation';
-import { KeyBadge, PanelShell, WidgetPresentationProvider } from './ds';
+import { EmptyState, PanelShell, WidgetPresentationProvider } from './ds';
 
 const VolSurface3DWidget = React.lazy(() => import('./widgets/vol-surface/VolSurface3DWidget').then(m => ({ default: m.VolSurface3DWidget })));
 const AtlasWidget = React.lazy(() => import('./widgets/atlas/AtlasWidget'));
@@ -72,7 +70,8 @@ const renderWidget = (id: string, node: TabNode) => {
         case 'positions': return <PositionsWidget />;
         case 'orders': return <OrdersWidget />;
         case 'gttOrders': return <GTTOrdersWidget />;
-        case 'portfolio': return <PortfolioWidget />;
+        case 'portfolio':
+            return <UpstoxHoldings />;
         case 'indices': return <IndicesWidget />;
         case 'etf-scanner': return <ETFScanner />;
         case 'holdings-heatmap': return <HeatmapWidget />;
@@ -84,19 +83,19 @@ const renderWidget = (id: string, node: TabNode) => {
         case 'economic-calendar': return <EconomicCalendar />;
         case 'world-bank-explorer': return <WorldBankExplorer />;
         case 'nifty-atlas': return (
-            <React.Suspense fallback={null}>
+            <React.Suspense fallback={<EmptyState message="Loading…" style={{ height: '100%' }} />}>
                 <AtlasWidget />
             </React.Suspense>
         );
         case 'vol-surface-3d': return (
-            <React.Suspense fallback={<div className="h-full w-full bg-black flex items-center justify-center text-[10px] text-muted-foreground">LOADING 3D ENGINE...</div>}>
+            <React.Suspense fallback={<EmptyState message="Loading…" style={{ height: '100%' }} />}>
                 <VolSurface3DWidget />
             </React.Suspense>
         );
         
         // Intelligence Widgets
         case 'shipping-traffic':
-        case 'marine-map': return null;
+        case 'marine-map': return <EmptyState message="Shipping Traffic has been retired" subMessage="You can close this tab." />;
         case 'air-traffic': 
         case 'flight-map': return <AirTraffic />;
         case 'fire-map': return <FireMap />;
@@ -121,6 +120,7 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({ model }) => {
   const { pinnedTabsets, togglePin } = useLayoutStore();
   const [dropdownAnchor, setDropdownAnchor] = useState<HTMLElement | null>(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [dropdownTabset, setDropdownTabset] = useState<string>();
   const variants = useMotionVariants(VARIANTS);
   const layoutContainerRef = useRef<HTMLDivElement>(null);
   
@@ -132,72 +132,6 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({ model }) => {
         });
     }
   }, []);
-
-
-  useEffect(() => {
-    const toDisplayName = (id: string) => {
-      if (!id) return '';
-      // Step 1: Handle camelCase by inserting a space before capitals
-      let formatted = id.replace(/([A-Z])/g, ' $1');
-      // Step 2: Replace separators and capitalize
-      return formatted.replace(/[_-]/g, ' ')
-        .trim()
-        .split(' ')
-        .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-        .join(' ');
-    };
-
-    // Exposed so code outside the FlexLayout tree (e.g. the Command Palette's "Save Layout"
-    // command) can serialize the current layout without needing the model threaded through props.
-    (window as any).flexLayoutModel = model;
-
-    (window as any).addNodeToLayout = (componentId: string, nodeName?: string) => {
-      let targetId = (window as any).activeTabsetId || undefined;
-      model.doAction(Actions.addNode(
-        { 
-          type: "tab", 
-          name: nodeName || toDisplayName(componentId), 
-          component: componentId 
-        },
-        targetId,
-        DockLocation.CENTER,
-        -1,
-        true // Select
-      ));
-    };
-
-    (window as any).replaceTab = (componentId: string, nodeName?: string) => {
-      const activeId = (window as any).activeTabId;
-      if (activeId) {
-        model.doAction(Actions.updateNodeAttributes(activeId, { 
-          component: componentId, 
-          name: nodeName || toDisplayName(componentId)
-        }));
-      } else {
-        (window as any).addNodeToLayout(componentId, nodeName);
-      }
-    };
-
-    // Smart Targeting: Find existing widget or add new
-    (window as any).targetWidget = (componentId: string, nodeName?: string) => {
-        let foundNodeId: string | null = null;
-        
-        // Search through the model for the first occurrence of this component
-        model.visitNodes((node) => {
-            if (node.getType() === 'tab' && (node as TabNode).getComponent() === componentId) {
-                foundNodeId = node.getId();
-            }
-        });
-
-        if (foundNodeId) {
-            // Focus existing
-            model.doAction(Actions.selectTab(foundNodeId));
-        } else {
-            // Add new
-            (window as any).addNodeToLayout(componentId, nodeName);
-        }
-    };
-  }, [model]);
 
 
   const factory = (node: TabNode) => {
@@ -267,9 +201,6 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({ model }) => {
   };
 
   const onAction = (action: any) => {
-    if (action.type === Actions.SELECT_TAB) {
-      (window as any).activeTabId = action.data.tabNode;
-    }
     if (action.type === Actions.MOVE_NODE) {
       const fromNodeId = action.data.fromNode;
       const toNodeId = action.data.toNode;
@@ -285,30 +216,8 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({ model }) => {
   };
 
   const onRenderTab = (node: TabNode, renderValues: any) => {
-     const rawName = node.getName();
-     // Force clean title case even if model is messy (all caps, hyphens, or underscores)
-     // Step 1: Detect camelCase transitions (lower to upper) and insert spaces
-     let cleanName = rawName.replace(/([a-z])([A-Z])/g, '$1 $2');
-     
-     // Step 2: Clean separators and capitalize
-     cleanName = cleanName.replace(/[_-]/g, ' ')
-        .trim()
-        .split(' ')
-        .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-        .join(' ');
-     
-     if (cleanName !== rawName) {
-         renderValues.content = cleanName;
-     }
-
-     // SPECIFIC OVERRIDES
-     const componentId = node.getComponent();
-     if (componentId === 'air-traffic' || componentId === 'flight-map') {
-         renderValues.content = 'Air Traffic';
-     }
-     if (componentId === 'shipping-traffic' || componentId === 'marine-map') {
-         renderValues.content = 'Shipping Traffic';
-     }
+     const component = node.getComponent() || '';
+     renderValues.content = component === 'chart' ? 'Chart' : WIDGET_REGISTRY[component]?.displayName || node.getName();
   };
 
   const onRenderTabSet = (node: TabSetNode | BorderNode, renderValues: ITabSetRenderValues) => {
@@ -322,11 +231,11 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({ model }) => {
                 className="flexlayout__tabset_header_button"
                 onClick={(e) => {
                     e.stopPropagation();
-                    (window as any).activeTabsetId = id;
+                    setDropdownTabset(id);
                     setDropdownAnchor(e.currentTarget as HTMLElement);
                     setDropdownOpen(true);
                 }}
-                title="Add Module"
+                title="Add a widget here"
             >
                 <Plus size={16} strokeWidth={3} />
             </div>
@@ -346,7 +255,7 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({ model }) => {
                     e.stopPropagation();
                     togglePin(id);
                 }}
-                title={isPinned ? 'Unlock Tabset' : 'Lock Tabset'}
+                title={isPinned ? 'Unlock this panel' : 'Lock this panel'}
             >
                 {isPinned ? <Lock size={14} /> : <Unlock size={14} />}
             </div>
@@ -372,15 +281,14 @@ export const LayoutManager: React.FC<LayoutManagerProps> = ({ model }) => {
           close: <X size={14} />
         }}
         onModelChange={() => {
-            const activeId = model.getActiveTabset()?.getId();
-            if (activeId) (window as any).activeTabsetId = activeId;
-            localStorage.setItem('opentrader_layout', JSON.stringify(model.toJson()));
+            localStorage.setItem(LAYOUT_KEY, JSON.stringify(model.toJson()));
         }}
       />
       <WidgetDropdown 
         isOpen={dropdownOpen}
         onOpenChange={setDropdownOpen}
         anchorEl={dropdownAnchor}
+        tabsetId={dropdownTabset}
       />
     </div>
   );

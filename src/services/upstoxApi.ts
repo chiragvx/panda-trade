@@ -297,74 +297,40 @@ export const upstoxApi = {
       }
     }),
 
+  // Candles newest first, as [unixSeconds, open, high, low, close, volume, oi]. Upstox's history
+  // stops at the last finished session, so today's candles come from the intraday endpoint.
   getHistoricalData: async (token: string, instrumentKey: string, interval: string, fromDate: string, toDate: string) =>
     guardedRequest(`hist:${token.slice(-8)}:${instrumentKey}:${interval}:${fromDate}:${toDate}`, 750, async () => {
-      const currentSimYear = new Date().getFullYear();
-      const REAL_YEAR = 2024;
-      const YEAR_SHIFT = currentSimYear >= 2026 ? (currentSimYear - REAL_YEAR) : 0;
-      const SHIFT_DAYS = YEAR_SHIFT * 364; // Preserve day-of-week by shifting exact weeks (104 weeks for 2 years)
+      const { unit, interval: step } = V3_CANDLE_UNIT[interval] || V3_CANDLE_UNIT['1minute'];
+      const key = encodeURIComponent(instrumentKey);
+      const istToday = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+      // Upstox refuses longer spans: one month of short candles, a quarter of hourly ones.
+      const maxDays = unit === 'minutes' ? (step > 15 ? 89 : 29) : unit === 'days' ? 3650 : Infinity;
+      const oldest = Number.isFinite(maxDays)
+        ? new Date(Date.parse(toDate) - maxDays * 86_400_000).toISOString().slice(0, 10)
+        : fromDate;
+      const from = fromDate < oldest ? oldest : fromDate;
 
-      // Robust IST Parser to prevent UTC ambiguity
-      const toISTDate = (s: string) => {
-          if (!s) return new Date();
-          const formatted = (s.includes('+') || s.endsWith('Z')) ? s : `${s}+05:30`;
-          return new Date(formatted);
-      };
+      const headers = authHeaders(token);
+      const wantsToday = toDate >= istToday && (unit === 'minutes' || unit === 'days');
+      const [past, today] = await Promise.allSettled([
+        api.get(`${V3_URL}/historical-candle/${key}/${unit}/${step}/${toDate}/${from}`, { headers }),
+        wantsToday
+          ? api.get(`${V3_URL}/historical-candle/intraday/${key}/${unit}/${step}`, { headers })
+          : Promise.resolve(null),
+      ]);
+      if (past.status === 'rejected' && (today.status === 'rejected' || !today.value)) throw past.reason;
 
-      const dateToYMD = (d: Date) => d.toISOString().split('T')[0];
-
-      const normalizeToReal = (dateStr: string) => {
-          if (SHIFT_DAYS === 0) return dateStr;
-          const d = new Date(dateStr);
-          d.setDate(d.getDate() - SHIFT_DAYS);
-          return dateToYMD(d);
-      };
-
-      const nFrom = normalizeToReal(fromDate);
-      const nTo = normalizeToReal(toDate);
-      const today = dateToYMD(new Date());
-      let finalToDate = nTo;
-
-      const unitSpec = V3_CANDLE_UNIT[interval] || V3_CANDLE_UNIT['1minute'];
-
-      // Resolve NFO/BFO Instrument Mapping for Simulation
-      let mappedInstrumentKey = instrumentKey;
-      if (SHIFT_DAYS > 0 && (instrumentKey.startsWith('NFO|') || instrumentKey.startsWith('BFO|'))) {
-          // Remap Year: E.g. NIFTY26APR22000CE -> NIFTY24APR22000CE
-          // Regex finds 2 digits followed by month (3 letters)
-          mappedInstrumentKey = instrumentKey.replace(/([A-Z]+)(\d{2})([A-Z]{3})/, (_, sym, yr, mo) => {
-              const yrNum = parseInt(yr);
-              // If year is 26 and shift is 2 years, map to 24
-              const realYr = Math.max(24, yrNum - Math.floor(SHIFT_DAYS / 364));
-              return `${sym}${realYr}${mo}`;
-          });
+      const byTime = new Map<number, any[]>();
+      for (const res of [past, today]) {
+        if (res.status !== 'fulfilled') continue;
+        for (const c of res.value?.data?.data?.candles || []) {
+          const t = Math.floor(Date.parse(c[0]) / 1000);
+          if (Number.isFinite(t)) byTime.set(t, [t, c[1], c[2], c[3], c[4], c[5], c[6]]);
+        }
       }
-
-      if (unitSpec.unit === 'days' && finalToDate >= normalizeToReal(today)) {
-          const yesterday = new Date();
-          yesterday.setDate(yesterday.getDate() - 1);
-          finalToDate = normalizeToReal(dateToYMD(yesterday));
-      }
-
-      const response = await api.get(
-        `${V3_URL}/historical-candle/${encodeURIComponent(mappedInstrumentKey)}/${unitSpec.unit}/${unitSpec.interval}/${finalToDate}/${nFrom}`,
-        { headers: authHeaders(token) }
-      );
-
-      if (response.data?.data?.candles) {
-          const raw = response.data.data.candles;
-
-          // Denormalize and stabilize IST
-          response.data.data.candles = raw.map((c: any) => {
-              const d = toISTDate(c[0]);
-              if (SHIFT_DAYS > 0) {
-                  d.setDate(d.getDate() + SHIFT_DAYS);
-              }
-              return [Math.floor(d.getTime() / 1000), c[1], c[2], c[3], c[4], c[5], c[6]];
-          }).filter((c: any) => c[0] <= Math.floor(Date.now() / 1000));
-      }
-
-      return response.data;
+      const candles = [...byTime.values()].sort((a, b) => b[0] - a[0]);
+      return { status: 'success', data: { candles } } as any;
     }),
 
   searchInstruments: async (token: string, query: string) => {
@@ -519,7 +485,11 @@ getFullQuote: async (token: string, instrumentKey: string) =>
       params: { instrument_key: keys },
       headers: authHeaders(token),
     });
-    return response.data;
+    const data: Record<string, any> = {};
+    for (const q of Object.values<any>(response.data?.data || {})) {
+      if (q?.instrument_token) data[q.instrument_token] = q;
+    }
+    return { ...response.data, data };
   },
 
   getLTP: async (token: string, instrumentKeys: string[]) => {

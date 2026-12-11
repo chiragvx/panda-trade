@@ -6,6 +6,7 @@ import { WidgetShell } from '../../ds/components/WidgetShell';
 import { SegmentedControl } from '../../ds/components/SegmentedControl';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import axios from 'axios';
+import { useNavigate } from 'react-router-dom';
 
 interface EconomicEvent {
     id: string;
@@ -27,6 +28,7 @@ const IMPACT_COLORS = {
 
 export const EconomicCalendar: React.FC = () => {
     const { rapidApiKey } = useSettingsStore();
+    const navigate = useNavigate();
     const [events, setEvents] = useState<EconomicEvent[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -36,8 +38,7 @@ export const EconomicCalendar: React.FC = () => {
 
     const fetchCalendar = async () => {
         if (!rapidApiKey) {
-            // Provide high-quality mock data if no key
-            setEvents(MOCK_EVENTS);
+            setEvents([]);
             return;
         }
 
@@ -69,8 +70,8 @@ export const EconomicCalendar: React.FC = () => {
                 })));
             }
         } catch (err) {
-            setError('FAILED_TO_LOAD_LIVE_DATA');
-            setEvents(MOCK_EVENTS);
+            setError('Couldn\'t load the calendar');
+            setEvents([]);
         } finally {
             setLoading(false);
         }
@@ -142,9 +143,8 @@ export const EconomicCalendar: React.FC = () => {
             <WidgetShell.Toolbar>
                 <Toolbar.Left>
                     <Calendar size={14} color={COLOR.semantic.info} />
-                    <Text variant="label" size="xs" color="primary">ECONOMIC_INTEL</Text>
+                    <Text variant="label" size="xs" color="primary">Economic calendar</Text>
                     {loading && <Hourglass size={12} />}
-                    {!rapidApiKey && <Badge label="SANDBOX_MODE" variant="warning" />}
                 </Toolbar.Left>
                 <Toolbar.Right>
                     <Button variant="ghost" size="xs" onClick={fetchCalendar} title="Refresh">
@@ -187,7 +187,19 @@ export const EconomicCalendar: React.FC = () => {
             </GroupBox>
 
             {filteredEvents.length === 0 ? (
-                <EmptyState icon={<Globe size={32} />} message="No data matches" subMessage="Adjust your search, impact filter, or timeframe." />
+                !rapidApiKey ? (
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', paddingBottom: 24 }}>
+                        <EmptyState style={{ flex: 'none' }} icon={<Globe size={32} />} message="Calendar not connected" subMessage="Add a RapidAPI key to see upcoming economic events." />
+                        <Button variant="primary" onClick={() => navigate('/api')}>Connect</Button>
+                    </div>
+                ) : error ? (
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', paddingBottom: 24 }}>
+                        <EmptyState style={{ flex: 'none' }} icon={<Globe size={32} />} message={error} subMessage="Check your RapidAPI key, or try again." />
+                        <Button variant="primary" onClick={fetchCalendar}>Try again</Button>
+                    </div>
+                ) : (
+                    <EmptyState icon={<Globe size={32} />} message={loading ? 'Loading…' : 'No events'} subMessage={loading ? undefined : 'Try another search, impact or tab.'} />
+                )
             ) : (
                 <DataTable
                     data={filteredEvents}
@@ -197,11 +209,6 @@ export const EconomicCalendar: React.FC = () => {
                     style={{ background: COLOR.bg.canvas }}
                 />
             )}
-
-            <div style={{ padding: '6px 12px', borderTop: `1px solid ${COLOR.bg.border}`, background: COLOR.bg.elevated, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
-                <Text size="xs" color="muted" weight="bold" family="sans">Live Macro Stream</Text>
-                <Text size="xs" color="muted" weight="bold" family="sans" style={{ opacity: 0.5 }}>Ultimate Cal v2.1</Text>
-            </div>
 
             <style>{`
                 @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
@@ -243,13 +250,5 @@ const ValueBox: React.FC<{ value: string | null; unit: string; isBold?: boolean;
         {value && <Text size="xs" color="muted" weight="bold" style={{ opacity: 0.5, fontSize: '8px' }}>{unit}</Text>}
     </div>
 );
-
-const MOCK_EVENTS: EconomicEvent[] = [
-    { id: '1', title: 'CPI (YoY) (Mar)', country: 'USA', date: new Date().toISOString(), impact: 'HIGH', actual: null, forecast: '3.2%', previous: '3.1%', unit: '%' },
-    { id: '2', title: 'Interest Rate Decision', country: 'EUR', date: new Date(Date.now() + 86400000).toISOString(), impact: 'HIGH', actual: null, forecast: '4.50%', previous: '4.50%', unit: '%' },
-    { id: '3', title: 'Initial Jobless Claims', country: 'USA', date: new Date(Date.now() + 3600000 * 2).toISOString(), impact: 'MEDIUM', actual: null, forecast: '210K', previous: '215K', unit: 'K' },
-    { id: '4', title: 'Industrial Production (MoM)', country: 'IND', date: new Date(Date.now() - 3600000 * 5).toISOString(), impact: 'MEDIUM', actual: '4.2%', forecast: '3.8%', previous: '3.5%', unit: '%' },
-    { id: '5', title: 'Consumer Confidence', country: 'JPN', date: new Date(Date.now() + 3600000 * 12).toISOString(), impact: 'LOW', actual: null, forecast: '38.5', previous: '39.0', unit: 'idx' }
-];
 
 export const MacroNews = EconomicCalendar;

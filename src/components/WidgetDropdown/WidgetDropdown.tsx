@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   useFloating, autoUpdate, offset, flip, shift,
-  useClick, useDismiss, useRole, useInteractions,
+  useDismiss, useRole, useInteractions,
   FloatingPortal, FloatingFocusManager
 } from '@floating-ui/react';
 import autoAnimate from '@formkit/auto-animate';
@@ -15,11 +15,12 @@ interface WidgetDropdownProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   anchorEl: HTMLElement | null;
+  tabsetId?: string; // the panel to add to; the main one if left out
 }
 
 const CATEGORIES = ['All', 'Market Data', 'Account', 'Institutional Intel', 'Charts & Analytics', 'Options', 'Tools', 'Take a Break'];
 
-export const WidgetDropdown: React.FC<WidgetDropdownProps> = ({ isOpen, onOpenChange, anchorEl }) => {
+export const WidgetDropdown: React.FC<WidgetDropdownProps> = ({ isOpen, onOpenChange, anchorEl, tabsetId }) => {
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
   const contentRef = useRef<HTMLDivElement>(null);
@@ -27,15 +28,14 @@ export const WidgetDropdown: React.FC<WidgetDropdownProps> = ({ isOpen, onOpenCh
   const { x, y, strategy, refs, context } = useFloating({
     open: isOpen,
     onOpenChange,
-    middleware: [offset(4), flip(), shift()],
+    middleware: [offset(4), flip(), shift({ padding: 8 })],
     whileElementsMounted: autoUpdate,
     elements: { reference: anchorEl }
   });
 
-  const click = useClick(context);
-  const dismiss = useDismiss(context);
+  const dismiss = useDismiss(context, { outsidePress: (e) => !(anchorEl && anchorEl.contains(e.target as Node)) });
   const role = useRole(context);
-  const { getReferenceProps, getFloatingProps } = useInteractions([click, dismiss, role]);
+  const { getFloatingProps } = useInteractions([dismiss, role]);
 
   useEffect(() => {
     if (contentRef.current) {
@@ -64,8 +64,9 @@ export const WidgetDropdown: React.FC<WidgetDropdownProps> = ({ isOpen, onOpenCh
     return Object.entries(grouped);
   }, [filteredWidgets]);
 
-  const addWidget = (id: string, name: string) => {
-    (window as any).addNodeToLayout(id, name);
+  const addWidget = (id: string) => {
+    (window as any).targetWidget(id, undefined, tabsetId);
+    setSearch('');
     onOpenChange(false);
   };
 
@@ -82,11 +83,11 @@ export const WidgetDropdown: React.FC<WidgetDropdownProps> = ({ isOpen, onOpenCh
               transition={{ duration: 0.1, ease: 'easeOut' }}
               style={{
                 position: strategy, top: y ?? 0, left: x ?? 0,
-                width: '440px', zIndex: 10000, pointerEvents: 'auto'
+                width: 'min(440px, calc(100vw - 16px))', zIndex: 10000, pointerEvents: 'auto'
               }}
               {...getFloatingProps()}
             >
-              <Window shadow style={{ display: 'flex', flexDirection: 'column', maxHeight: '480px', width: '100%', boxSizing: 'border-box' }}>
+              <Window shadow style={{ display: 'flex', flexDirection: 'column', maxHeight: 'min(480px, 75vh)', width: '100%', boxSizing: 'border-box' }}>
                 {/* Search */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px' }}>
                   <Icons.Search size={14} color={COLOR.text.muted} />
@@ -95,7 +96,7 @@ export const WidgetDropdown: React.FC<WidgetDropdownProps> = ({ isOpen, onOpenCh
                     fullWidth
                     value={search}
                     onChange={e => setSearch(e.target.value)}
-                    placeholder="Search modules..."
+                    placeholder="Search widgets"
                   />
                 </div>
 
@@ -122,7 +123,7 @@ export const WidgetDropdown: React.FC<WidgetDropdownProps> = ({ isOpen, onOpenCh
                 <div ref={contentRef} style={{ flex: 1, overflowY: 'auto', padding: '10px' }}>
                   {sections.length === 0 ? (
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '60px' }}>
-                      <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.black }}>No Results</span>
+                      <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.black }}>No widgets match</span>
                     </div>
                   ) : (
                     sections.map(([category, widgets]) => (
@@ -138,7 +139,7 @@ export const WidgetDropdown: React.FC<WidgetDropdownProps> = ({ isOpen, onOpenCh
                                 key={w.id}
                                 size="sm"
                                 fullWidth
-                                onClick={() => addWidget(w.id, w.displayName)}
+                                onClick={() => addWidget(w.id)}
                                 style={{ justifyContent: 'flex-start', gap: '8px' }}
                               >
                                 <Icon size={14} />

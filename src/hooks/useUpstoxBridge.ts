@@ -68,12 +68,12 @@ export const useUpstoxBridge = () => {
         upstoxApi.getHoldings(accessToken),
       ]);
 
-      const funds = fundsRes.status === 'fulfilled' ? extractFunds(fundsRes.value) : null;
-      const orders = ordersRes.status === 'fulfilled' && Array.isArray(ordersRes.value?.data) ? ordersRes.value.data : [];
+      const funds = fundsRes.status === 'fulfilled' ? extractFunds(fundsRes.value) : undefined;
+      const orders = ordersRes.status === 'fulfilled' && Array.isArray(ordersRes.value?.data) ? ordersRes.value.data : undefined;
       const nextPositions =
-        positionsRes.status === 'fulfilled' && Array.isArray(positionsRes.value?.data) ? positionsRes.value.data : [];
+        positionsRes.status === 'fulfilled' && Array.isArray(positionsRes.value?.data) ? positionsRes.value.data : undefined;
       const nextHoldings =
-        holdingsRes.status === 'fulfilled' && Array.isArray(holdingsRes.value?.data) ? holdingsRes.value.data : [];
+        holdingsRes.status === 'fulfilled' && Array.isArray(holdingsRes.value?.data) ? holdingsRes.value.data : undefined;
 
       setAccountData({
         funds,

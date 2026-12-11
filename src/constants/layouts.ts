@@ -28,7 +28,7 @@ export const CASUAL_LAYOUT: IJsonModel = {
             weight: 64,
             selected: 0,
             children: [
-              { type: "tab", name: "Main Chart", component: "chart" },
+              { type: "tab", name: "Chart", component: "chart" },
               { type: "tab", name: "Nifty 100 Atlas", component: "nifty-atlas" }
             ]
           },

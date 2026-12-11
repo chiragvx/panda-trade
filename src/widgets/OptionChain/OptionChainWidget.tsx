@@ -11,13 +11,13 @@ import { Change } from '../../ds/components/Change';
 import { Badge } from '../../ds/components/Badge';
 import { Select } from '../../ds';
 import { WidgetShell } from '../../ds/components/WidgetShell';
+import { EmptyState } from '../../ds/components/EmptyState';
 import { DataTable } from '../../ds/components/DataTable';
 import { HoverActions } from '../../ds/components/HoverActions';
 import { SegmentedControl } from '../../ds/components/SegmentedControl';
 import { Button, TextInput, MenuList, MenuListItem, Frame } from 'react95';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Loader2, Sigma, ShoppingBag, RotateCcw } from 'lucide-react';
-import { isIsin } from '../../utils/liveSymbols';
+import { Search, Loader2, Sigma, RotateCcw } from 'lucide-react';
 
 interface MarketData {
   ltp: number;
@@ -67,6 +67,7 @@ export const OptionChainWidget: React.FC = () => {
   const [currentRootKey, setCurrentRootKey] = useState<string>('');
   const [localKey, setLocalKey] = useState<string | null>(null);
   const [localTicker, setLocalTicker] = useState<string | null>(null);
+  const [rootTicker, setRootTicker] = useState(NIFTY_50.ticker);
 
   // Search
   const [search, setSearch] = useState('');
@@ -78,8 +79,6 @@ export const OptionChainWidget: React.FC = () => {
   const [optionType, setOptionType] = useState<'CE'|'PE'>('CE');
   const [hoveredRow, setHoveredRow] = useState<number | null>(null);
   const [showGreeks, setShowGreeks] = useState(false);
-  const [basketMode, setBasketMode] = useState(false);
-  const [basket, setBasket] = useState<string[]>([]);
 
   const loadOptionChain = async (symbolKey: string) => {
     if (!accessToken || !symbolKey) return;
@@ -94,9 +93,9 @@ export const OptionChainWidget: React.FC = () => {
         dates = dates.filter((d: string) => d >= today).sort((a: string, b: string) => a.localeCompare(b));
         setExpiries(dates);
         if (dates.length > 0) { firstExpiry = dates[0]; setSelectedExpiry(firstExpiry); }
-        else { setError('NO_ACTIVE_EXPIRIES_FOUND'); setExpiryLoading(false); return; }
-      } else { setError(`FAIL: ${res?.errors?.[0]?.message || 'UNKNOWN'}`); setExpiryLoading(false); return; }
-    } catch (err: any) { setError(`ERR: ${err.message}`); setExpiryLoading(false); return; }
+        else { setError('no-options'); setExpiryLoading(false); return; }
+      } else { setError(res?.errors?.[0]?.message || 'Upstox returned no expiries'); setExpiryLoading(false); return; }
+    } catch (err: any) { setError("Couldn't reach Upstox"); setExpiryLoading(false); return; }
     finally { setExpiryLoading(false); }
     if (firstExpiry) await fetchChain(symbolKey, firstExpiry);
   };
@@ -108,7 +107,7 @@ export const OptionChainWidget: React.FC = () => {
       const res = await upstoxApi.getOptionChain(accessToken, symbolKey, expiry);
       if (res.status === 'success' && res.data) {
         const data = Array.isArray(res.data) ? res.data : [];
-        if (data.length === 0) setError('EMPTY_CHAIN');
+        if (data.length === 0) setError('no-options');
         else {
             const sorted = data.map((row: any) => ({
               strike: Number(row.strike_price), expiry: row.expiry, pcr: row.pcr, spot: row.underlying_spot_price,
@@ -117,8 +116,8 @@ export const OptionChainWidget: React.FC = () => {
             })).sort((a: any, b: any) => a.strike - b.strike);
             setChain(sorted);
         }
-      } else setError(res?.errors?.[0]?.message || 'FAILED LOAD');
-    } catch (err: any) { setError(`ERR: ${err.message}`); }
+      } else setError(res?.errors?.[0]?.message || 'Upstox returned no option prices');
+    } catch (err: any) { setError("Couldn't reach Upstox"); }
     finally { setLoading(false); }
   };
 
@@ -140,9 +139,11 @@ export const OptionChainWidget: React.FC = () => {
     const targetKey = localKey || selectedSymbol?.instrument_key || NIFTY_50.instrument_key;
     
     if (targetKey) {
-      const isOption = selectedSymbol?.exchange === 'NFO' || isIsin(targetKey);
-      if (!isOption && targetKey !== currentRootKey) {
+      // A contract picked from this chain isn't a new underlying: keep showing its chain.
+      const isContract = !localKey && /^(NSE_FO|BSE_FO|MCX_FO|NFO|BFO)\|/.test(targetKey);
+      if (!isContract && targetKey !== currentRootKey) {
         setCurrentRootKey(targetKey);
+        setRootTicker(localTicker || selectedSymbol?.ticker || NIFTY_50.ticker);
         loadOptionChain(targetKey);
       }
     } else if (!currentRootKey) {
@@ -169,7 +170,13 @@ export const OptionChainWidget: React.FC = () => {
     return () => clearTimeout(timer);
   }, [search, accessToken]);
 
-  const currentSpot = prices[localKey || selectedSymbol?.instrument_key || '']?.ltp || selectedSymbol?.ltp || chain[0]?.spot || 0;
+  const currentSpot = prices[currentRootKey]?.ltp || chain[0]?.spot || 0;
+
+  // Spell out the contract, so the order ticket can't be mistaken for the underlying.
+  const optionSymbol = (row: StrikeRow, opt: OptionData, ltp: number): any => {
+    const name = `${rootTicker} ${row.strike} ${opt.option_type} ${row.expiry}`;
+    return { ticker: `${rootTicker} ${row.strike} ${opt.option_type}`, name, exchange: 'NFO', instrument_key: opt.instrument_key, ltp, change: 0, changePct: 0, volume: 0, open: 0, high: 0, low: 0, close: 0 };
+  };
 
   const atmStrike = useMemo(() => {
     if (!chain.length || currentSpot === 0) return null;
@@ -313,42 +320,20 @@ export const OptionChainWidget: React.FC = () => {
               
               if (!opt) return null;
 
-              if (basketMode) {
-                const isSelected = basket.includes(opt.instrument_key);
-                return (
-                  <Button
-                    variant="thin"
-                    size="sm"
-                    active={isSelected}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setBasket(prev => isSelected ? prev.filter(k => k !== opt.instrument_key) : [...prev, opt.instrument_key]);
-                    }}
-                    style={{
-                      fontSize: '10px',
-                      fontWeight: TYPE.weight.bold,
-                      color: COLOR.semantic.info,
-                    }}
-                  >
-                    {isSelected ? 'ADDED' : 'ADD'}
-                  </Button>
-                );
-              }
-
               return (
                   <HoverActions 
                       isVisible={hoveredRow === index}
                       position="sticky"
                       onBuy={() => { 
-                          setSelectedSymbol({ ticker: selectedSymbol?.ticker || '', name: selectedSymbol?.name || '', exchange: 'NFO', instrument_key: opt.instrument_key, ltp: liveLtp } as any); 
+                          setSelectedSymbol(optionSymbol(item, opt, liveLtp)); 
                           setTimeout(() => openOrderModal('BUY'), 0); 
                       }}
                       onSell={() => { 
-                          setSelectedSymbol({ ticker: selectedSymbol?.ticker || '', name: selectedSymbol?.name || '', exchange: 'NFO', instrument_key: opt.instrument_key, ltp: liveLtp } as any); 
+                          setSelectedSymbol(optionSymbol(item, opt, liveLtp)); 
                           setTimeout(() => openOrderModal('SELL'), 0); 
                       }}
                       onChart={() => {
-                        setSelectedSymbol({ ticker: selectedSymbol?.ticker || '', name: selectedSymbol?.name || '', exchange: 'NFO', instrument_key: opt.instrument_key, ltp: liveLtp } as any); 
+                        setSelectedSymbol(optionSymbol(item, opt, liveLtp)); 
                         (window as any).targetWidget?.('chart');
                       }}
                   />
@@ -358,16 +343,16 @@ export const OptionChainWidget: React.FC = () => {
     );
 
     return baseCols;
-  }, [optionType, hoveredRow, prices, currentSpot, atmStrike, selectedSymbol, setSelectedSymbol, openOrderModal, showGreeks, basketMode, basket]);
+  }, [optionType, hoveredRow, prices, currentSpot, atmStrike, selectedSymbol, setSelectedSymbol, openOrderModal, showGreeks, rootTicker]);
 
   return (
     <WidgetShell>
-        <WidgetShell.Toolbar height="32px" style={{ padding: 0, gap: 0 }}>
+        <WidgetShell.Toolbar height="32px" style={{ padding: 0, gap: 0, overflow: 'visible' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 0, flex: 1, height: '100%' }}>
                 <SegmentedControl 
                     options={[
-                        { label: 'CALLS', value: 'CE' },
-                        { label: 'PUTS', value: 'PE' }
+                        { label: 'Calls', value: 'CE' },
+                        { label: 'Puts', value: 'PE' }
                     ]}
                     value={optionType}
                     onChange={(val) => setOptionType(val as 'CE' | 'PE')}
@@ -386,7 +371,7 @@ export const OptionChainWidget: React.FC = () => {
                     >
                         <Search size={12} style={{ color: COLOR.text.muted }} />
                         <span style={{ fontSize: '11px', color: COLOR.text.primary, fontWeight: TYPE.weight.bold, letterSpacing: TYPE.letterSpacing.caps }}>
-                            {localTicker || selectedSymbol?.ticker || 'SEARCH...'}
+                            {rootTicker}
                         </span>
                         <Price value={currentSpot} size="xs" color={COLOR.semantic.info} />
                     </div>
@@ -395,7 +380,7 @@ export const OptionChainWidget: React.FC = () => {
                             <div onClick={() => setShowSearch(false)} style={{ position: 'fixed', inset: 0, zIndex: 100 }} />
                             <motion.div initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} style={{ position: 'absolute', top: '100%', left: 0, width: '320px', zIndex: 2000 }}>
                                 <Frame variant="window" shadow style={{ padding: '4px' }}>
-                                    <TextInput autoFocus fullWidth value={search} onChange={e => setSearch(e.target.value)} placeholder="TICKER OR INDEX..." />
+                                    <TextInput autoFocus fullWidth value={search} onChange={e => setSearch(e.target.value)} placeholder="Stock or index" />
                                     {searchResults.length > 0 && (
                                         <MenuList fullWidth style={{ maxHeight: '360px', overflowY: 'auto', marginTop: '4px' }}>
                                             {searchResults.map(res => (
@@ -429,7 +414,7 @@ export const OptionChainWidget: React.FC = () => {
                     selectSize="sm"
                     style={{ height: '32px', border: 'none', borderRight: BORDER.standard }}
                 >
-                    {expiryLoading ? <option>LOADING...</option> : expiries.length === 0 ? <option>NO_EXPIRY</option> : expiries.map(ex => <option key={ex} value={ex}>{ex}</option>)}
+                    {expiryLoading ? <option>Loading…</option> : expiries.length === 0 ? <option>No expiry</option> : expiries.map(ex => <option key={ex} value={ex}>{ex}</option>)}
                 </Select>
             </div>
             
@@ -437,20 +422,11 @@ export const OptionChainWidget: React.FC = () => {
                 <Button
                   variant="thin"
                   size="sm"
-                  active={basketMode}
-                  onClick={() => setBasketMode(!basketMode)}
-                  style={{ display: 'flex', alignItems: 'center', gap: '6px', color: basketMode ? COLOR.semantic.info : COLOR.text.primary, fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black }}
-                >
-                  <ShoppingBag size={12} /> BASKET ({basket.length})
-                </Button>
-                <Button
-                  variant="thin"
-                  size="sm"
                   active={showGreeks}
                   onClick={() => setShowGreeks(!showGreeks)}
                   style={{ display: 'flex', alignItems: 'center', gap: '6px', color: showGreeks ? COLOR.semantic.info : COLOR.text.primary, fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black }}
                 >
-                  <Sigma size={12} /> GREEKS
+                  <Sigma size={12} /> Greeks
                 </Button>
                 <Button
                   size="sm"
@@ -465,7 +441,12 @@ export const OptionChainWidget: React.FC = () => {
         </WidgetShell.Toolbar>
 
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            <DataTable 
+            {chain.length === 0 ? (
+                <EmptyState
+                    message={!accessToken ? 'Not connected' : loading || expiryLoading ? 'Loading…' : error === 'no-options' ? `No options trade on ${rootTicker}` : error || 'Pick a stock or index'}
+                    subMessage={!accessToken ? 'Connect Upstox to see option prices.' : error === 'no-options' ? 'Search above for another stock or index.' : undefined}
+                />
+            ) : <DataTable 
                 data={chain}
                 columns={columns}
                 rowHeight="compact"
@@ -491,33 +472,9 @@ export const OptionChainWidget: React.FC = () => {
                     return style;
                 }}
                 style={{ flex: 1, display: 'flex', flexDirection: 'column' }}
-            />
+            />}
         </div>
 
-        {basketMode && basket.length > 0 && (
-            <Frame variant="status" style={{ height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 12px', zIndex: 100, flexShrink: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: COLOR.semantic.info }}>
-                  <ShoppingBag size={14} />
-                  <span style={{ fontSize: '11px', fontWeight: 'bold' }}>{basket.length} POSITIONS IN BASKET</span>
-                </div>
-                <div style={{ display: 'flex', gap: '6px' }}>
-                    <Button
-                      size="sm"
-                      onClick={() => setBasket([])}
-                      style={{ fontSize: '10px', fontWeight: TYPE.weight.bold, color: COLOR.text.muted }}
-                    >
-                      CLEAR
-                    </Button>
-                    <Button
-                      size="sm"
-                      primary
-                      style={{ fontSize: '10px', fontWeight: TYPE.weight.black, color: COLOR.semantic.info }}
-                    >
-                      EXECUTE
-                    </Button>
-                </div>
-            </Frame>
-        )}
     </WidgetShell>
   );
 };

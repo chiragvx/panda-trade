@@ -60,13 +60,14 @@ export const ApiConfigModal: React.FC<ApiConfigModalProps> = ({ provider, onClos
   const [flightAwareKey, setFlightAwareKey] = useState(settings.flightAwareApiKey);
 
   const [isSaving, setIsSaving] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const providers = {
     UPSTOX: {
-      title: 'Upstox Terminal Bridge',
+      title: 'Connect Upstox',
       icon: <Zap size={16} />,
       image: '/upstox_api_guide.png',
-      guide: 'Create a Trading API app in the Upstox Developer Portal and register the redirect URI used by this terminal.',
+      guide: 'In the Upstox developer page, create an app and paste in the redirect address shown here. Then copy the API key and secret it gives you into this form and log in.',
       link: 'https://account.upstox.com/developer/apps',
       handleSave: () => {
         upstox.setCredentials(upstoxKey, upstoxSecret);
@@ -84,10 +85,10 @@ export const ApiConfigModal: React.FC<ApiConfigModalProps> = ({ provider, onClos
       },
     },
     NASA: {
-      title: 'NASA FIRMS Protocol',
+      title: 'NASA fire data',
       icon: <Activity size={16} />,
       image: '/nasa_firms_api_guide.png',
-      guide: 'Obtain a NASA FIRMS or Earthdata API key to enable live thermal anomaly monitoring.',
+      guide: 'Get a free NASA FIRMS key to see live fires on the map.',
       link: 'https://firms.modaps.eosdis.nasa.gov/api/data_availability/',
       handleSave: () => {
         settings.setNasaApiKey(nasaKey);
@@ -95,10 +96,10 @@ export const ApiConfigModal: React.FC<ApiConfigModalProps> = ({ provider, onClos
       },
     },
     RAPIDAPI: {
-      title: 'RapidAPI Economic Intel',
+      title: 'RapidAPI',
       icon: <Globe size={16} />,
       image: '/rapidapi_guide.png',
-      guide: 'Secure a RapidAPI application key to enable live economic calendar and macro-event synchronization.',
+      guide: 'Get a RapidAPI key to fill the Economic Calendar.',
       link: 'https://rapidapi.com/toplistaai/api/ultimate-economic-calendar',
       handleSave: () => {
         settings.setRapidApiKey(rapidKey);
@@ -106,10 +107,10 @@ export const ApiConfigModal: React.FC<ApiConfigModalProps> = ({ provider, onClos
       },
     },
     FLIGHTAWARE: {
-      title: 'FlightAware AeroAPI',
+      title: 'FlightAware',
       icon: <Plane size={16} />,
       image: '/flightaware_guide.png',
-      guide: 'Access professional-grade global flight tracking with a personal AeroAPI x-apikey from the FlightAware portal.',
+      guide: 'Get an AeroAPI key from FlightAware to see live flights.',
       link: 'https://flightaware.com/commercial/aeroapi/portal',
       handleSave: () => {
         settings.setFlightAwareApiKey(flightAwareKey);
@@ -157,7 +158,7 @@ export const ApiConfigModal: React.FC<ApiConfigModalProps> = ({ provider, onClos
         </Button>
       </WindowHeader>
 
-      <WindowContent style={{ flex: 1, minHeight: 0, overflow: 'auto', display: 'grid', gridTemplateColumns: 'minmax(0, 1.15fr) minmax(0, 1fr)', gap: SPACE[4], alignContent: 'start' }}>
+      <WindowContent style={{ flex: 1, minHeight: 0, overflow: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 18rem), 1fr))', gap: SPACE[4], alignContent: 'start' }}>
         <GroupBox label="Setup notes" style={{ display: 'flex', flexDirection: 'column', gap: SPACE[3] }}>
           <Frame variant="field" style={{ position: 'relative', minHeight: '140px', overflow: 'hidden', display: 'flex', alignItems: 'flex-end' }}>
             <img
@@ -168,10 +169,6 @@ export const ApiConfigModal: React.FC<ApiConfigModalProps> = ({ provider, onClos
                 (e.currentTarget as HTMLImageElement).style.display = 'none';
               }}
             />
-            <div style={{ position: 'relative', padding: SPACE[2], background: 'rgba(198,198,198,0.85)', width: '100%' }}>
-              <div style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.bold, color: COLOR.semantic.info }}>Provider guide</div>
-              <div style={{ fontWeight: TYPE.weight.bold, color: COLOR.text.primary }}>{config.title}</div>
-            </div>
           </Frame>
 
           <p style={{ margin: 0, fontSize: TYPE.size.sm, color: COLOR.text.secondary, lineHeight: TYPE.lineHeight.standard }}>
@@ -192,7 +189,7 @@ export const ApiConfigModal: React.FC<ApiConfigModalProps> = ({ provider, onClos
               textDecoration: 'none',
             }}
           >
-            Get API key from source <ExternalLink size={12} />
+            Get your key <ExternalLink size={12} />
           </a>
         </GroupBox>
 
@@ -202,8 +199,11 @@ export const ApiConfigModal: React.FC<ApiConfigModalProps> = ({ provider, onClos
               <SecureInput label="API key (Client ID)" icon={<Key size={12} />} value={upstoxKey} onChange={setUpstoxKey} placeholder="Enter Upstox API key" />
               <SecureInput label="API secret" icon={<Lock size={12} />} value={upstoxSecret} onChange={setUpstoxSecret} placeholder="••••••••••••••••" />
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <label style={fieldLabelStyle}><Globe size={12} /> Redirect URI</label>
-                <TextInput value={redirectUrl} readOnly fullWidth />
+                <label style={fieldLabelStyle}><Globe size={12} /> Redirect address (paste this into Upstox)</label>
+                <div style={{ display: 'flex', gap: '4px' }}>
+                  <TextInput value={redirectUrl} readOnly fullWidth onFocus={(e: React.FocusEvent<HTMLInputElement>) => e.target.select()} />
+                  <Button size="sm" type="button" onClick={() => { void navigator.clipboard.writeText(redirectUrl); setCopied(true); }}>{copied ? 'Copied' : 'Copy'}</Button>
+                </div>
               </div>
             </>
           )}
@@ -228,7 +228,7 @@ export const ApiConfigModal: React.FC<ApiConfigModalProps> = ({ provider, onClos
 
       <Frame variant="status" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: SPACE[3], padding: '4px 8px', flexShrink: 0 }}>
         <span style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.bold, color: isSaving ? COLOR.semantic.warning : COLOR.semantic.up }}>
-          {isSaving ? 'STORAGE_UPDATING' : 'READY'}
+          {isSaving ? 'Saving…' : ''}
         </span>
         <div style={{ display: 'flex', gap: SPACE[2] }}>
           <Button onClick={onClose}>Cancel</Button>

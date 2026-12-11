@@ -30,6 +30,7 @@ export const TrendingWidget: React.FC = () => {
   const trending = useMemo(
     () =>
       Object.keys(prices)
+        .filter((key) => !key.includes('_INDEX') && prices[key]?.ltp)
         .map((key) => buildSymbolFromFeed(key, prices[key], instrumentMeta[key]))
         .sort((a, b) => Math.abs(b.changePct) - Math.abs(a.changePct))
         .slice(0, 20),
@@ -79,11 +80,11 @@ export const TrendingWidget: React.FC = () => {
           }}
           onInfo={() => {
             setSelectedSymbol(s);
-            if ((window as any).replaceTab) (window as any).replaceTab('fundamentals');
+            (window as any).targetWidget?.('fundamentals');
           }}
           onChart={() => {
             setSelectedSymbol(s);
-            if ((window as any).targetWidget) (window as any).targetWidget('chart');
+            (window as any).targetWidget?.('chart');
           }}
         />
       ),
@@ -93,7 +94,7 @@ export const TrendingWidget: React.FC = () => {
   return (
     <WidgetShell>
       {trending.length === 0 ? (
-        <EmptyState message="No live data" />
+        <EmptyState message="No prices yet" subMessage="The biggest movers in your watchlists show up here once prices arrive." />
       ) : (
         <DataTable
           data={trending}
@@ -109,6 +110,7 @@ export const TrendingWidget: React.FC = () => {
 
 export const PositionsWidget: React.FC = () => {
   const positions = useUpstoxStore((s) => s.positions);
+  const accessToken = useUpstoxStore((s) => s.accessToken);
   const prices = useUpstoxStore((s) => s.prices);
   const instrumentMeta = useUpstoxStore((s) => s.instrumentMeta);
   const { openOrderModal, openPositionDetails } = useLayoutStore();
@@ -120,8 +122,8 @@ export const PositionsWidget: React.FC = () => {
       positions.map((p: any, index: number) => {
         const instrumentKey = String(p?.instrument_token || '');
         const ltp = toNumber(prices[instrumentKey]?.ltp, toNumber(p?.last_price));
-        const avgPrice = toNumber(p?.buy_price, toNumber(p?.average_price));
         const quantity = toNumber(p?.quantity);
+        const avgPrice = toNumber(quantity < 0 ? p?.sell_price : p?.buy_price) || toNumber(p?.average_price);
         const pnl = toNumber(p?.pnl, (ltp - avgPrice) * quantity);
         const rawSymbol = String(p?.trading_symbol || p?.tradingsymbol || p?.symbol || '');
         const meta = instrumentMeta[instrumentKey];
@@ -130,6 +132,13 @@ export const PositionsWidget: React.FC = () => {
       }),
     [instrumentMeta, positions, prices]
   );
+
+  // Trading against a position pre-fills the size that closes it.
+  const trade = (p: any, side: 'BUY' | 'SELL') => {
+    setSelectedSymbol(buildSymbolFromFeed(p.instrumentKey, prices[p.instrumentKey], instrumentMeta[p.instrumentKey] || { ticker: p.symbol, name: p.symbol, exchange: p.raw?.exchange || 'NSE' }));
+    const closes = side === 'SELL' ? p.quantity > 0 : p.quantity < 0;
+    setTimeout(() => openOrderModal(side, { product: p.raw?.product === 'I' ? 'I' : 'D', quantity: closes ? Math.abs(p.quantity) : undefined }), 0);
+  };
 
   const totalPnl = normalizedPositions.reduce((acc, p) => acc + p.pnl, 0);
 
@@ -166,11 +175,11 @@ export const PositionsWidget: React.FC = () => {
       width: 104,
       align: 'right' as const,
       render: (_: any, p: any) => {
-        const pct = p.avgPrice ? ((p.ltp - p.avgPrice) / p.avgPrice) * 100 : 0;
+        const pct = p.avgPrice ? ((p.ltp - p.avgPrice) / p.avgPrice) * 100 * (p.quantity < 0 ? -1 : 1) : 0;
         return (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
             <Change value={p.pnl} format="absolute" size="sm" />
-            <Change value={pct} format="percent" size="xs" />
+            {p.quantity !== 0 && <Change value={pct} format="percent" size="xs" />}
           </div>
         );
       },
@@ -183,8 +192,8 @@ export const PositionsWidget: React.FC = () => {
         <HoverActions
           isVisible={hoveredIndex === idx}
           onInfo={() => openPositionDetails(p.raw)}
-          onBuy={() => { setSelectedSymbol({ ticker: p.symbol, instrument_key: p.instrumentKey } as any); setTimeout(() => openOrderModal('BUY'), 0); }}
-          onSell={() => { setSelectedSymbol({ ticker: p.symbol, instrument_key: p.instrumentKey } as any); setTimeout(() => openOrderModal('SELL'), 0); }}
+          onBuy={() => trade(p, 'BUY')}
+          onSell={() => trade(p, 'SELL')}
         />
       ),
     },
@@ -193,7 +202,7 @@ export const PositionsWidget: React.FC = () => {
   return (
     <WidgetShell>
       {normalizedPositions.length === 0 ? (
-        <EmptyState icon={<Wallet size={48} color={COLOR.text.muted} strokeWidth={1} />} message="No active positions" subMessage="Your open trades and P&L will appear here after execution." />
+        <EmptyState icon={<Wallet size={48} color={COLOR.text.muted} strokeWidth={1} />} message={accessToken ? 'No open positions' : 'Not connected'} subMessage={accessToken ? 'Open trades and their profit or loss will show up here.' : 'Connect Upstox to see your positions.'} />
       ) : (
         <>
           <DataTable
@@ -225,24 +234,25 @@ export const OrdersWidget: React.FC = () => {
 
   const handleCancelAll = async () => {
       const pendingIds = orders
-        .filter((o: any) => ['OPEN', 'PENDING', 'PUT_ORDER_REQ_RECEIVED'].includes(o.status?.toUpperCase()))
+        .filter((o: any) => isCancellable({ status: String(o.status || '').toUpperCase() }))
         .map((o: any) => o.order_id);
 
       if (pendingIds.length === 0) {
-          addToast('NO PENDING ORDERS TO CANCEL', 'info');
+          addToast('No open orders to cancel', 'info');
           return;
       }
 
-      if (window.confirm(`Are you sure you want to CANCEL ALL ${pendingIds.length} pending orders?`)) {
-          addToast(`CANCELING ALL ${pendingIds.length} ORDERS...`, 'info');
+      if (window.confirm(`Cancel ${pendingIds.length === 1 ? 'your open order' : `all ${pendingIds.length} open orders`}?`)) {
+          let failed = 0;
           for (const id of pendingIds) {
               try {
                 await upstoxApi.cancelOrder(accessToken!, id);
               } catch (e) {
-                console.error('Bulk cancel error:', e);
+                failed++;
+                console.error('Cancel failed:', e);
               }
           }
-          addToast('BULK CANCEL COMMAND SENT', 'success');
+          addToast(failed ? `${failed} of ${pendingIds.length} orders couldn't be cancelled` : 'Cancel requests sent', failed ? 'error' : 'success');
       }
   };
 
@@ -250,10 +260,10 @@ export const OrdersWidget: React.FC = () => {
     if (!accessToken) return;
     try {
       const res = await upstoxApi.cancelOrder(accessToken, order.id);
-      if (res.status === 'success') addToast('CANCEL REQUEST SENT', 'info');
-      else addToast(`CANCEL FAILED: ${res.errors?.[0]?.message}`, 'error');
+      if (res.status === 'success') addToast('Cancel request sent', 'info');
+      else addToast(`Couldn't cancel: ${res.errors?.[0]?.message}`, 'error');
     } catch (err: any) {
-      addToast(`ERROR: ${err.response?.data?.errors?.[0]?.message || 'Service unavailable'}`, 'error');
+      addToast(err.response?.data?.errors?.[0]?.message || "Couldn't reach Upstox", 'error');
     }
   };
 
@@ -294,7 +304,7 @@ export const OrdersWidget: React.FC = () => {
             String(o?.order_timestamp || '')
               .split(' ')
               .filter(Boolean)
-              .pop() || '--:--:--',
+              .pop() || '—',
           raw: o
         };
       }),
@@ -360,7 +370,7 @@ export const OrdersWidget: React.FC = () => {
           onBuy={() => { setSelectedSymbol(resolveSymbol(o)); setTimeout(() => openOrderModal('BUY'), 0); }}
           onSell={() => { setSelectedSymbol(resolveSymbol(o)); setTimeout(() => openOrderModal('SELL'), 0); }}
           extraActions={isCancellable(o) ? (
-            <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); openModifyModal(o); }} style={{ padding: '0 4px', color: COLOR.text.primary }} title="Modify">
+            <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedSymbol(resolveSymbol(o)); openModifyModal(o); }} style={{ padding: '0 4px', color: COLOR.text.primary }} title="Modify">
               <Edit2 size={14} />
             </Button>
           ) : undefined}
@@ -375,8 +385,8 @@ export const OrdersWidget: React.FC = () => {
       {normalizedOrders.length === 0 ? (
         <EmptyState
           icon={<ShoppingBag size={48} color={COLOR.text.muted} strokeWidth={1} />}
-          message="No active orders"
-          subMessage="Your trading activity for the day will appear here once initiated."
+          message={accessToken ? 'No orders today' : 'Not connected'}
+          subMessage={accessToken ? 'Orders you place will show up here.' : 'Connect Upstox to see your orders.'}
         />
       ) : (
         <>
@@ -400,23 +410,3 @@ export const OrdersWidget: React.FC = () => {
     </WidgetShell>
   );
 };
-
-export const PortfolioWidget: React.FC = () => (
-  <WidgetShell variant="surface" style={{ alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-    <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, letterSpacing: TYPE.letterSpacing.caps }}>
-      PORTFOLIO ANALYTICS
-    </span>
-    <span style={{ fontSize: TYPE.size.sm, color: COLOR.text.secondary }}>
-      No portfolio analytics data available.
-    </span>
-  </WidgetShell>
-);
-
-export const BasketWidget: React.FC = () => (
-  <WidgetShell variant="surface" style={{ alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-    <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, letterSpacing: TYPE.letterSpacing.caps }}>
-      BASKET ORDERS
-    </span>
-    <span style={{ fontSize: TYPE.size.sm, color: COLOR.text.secondary }}>Batch multiple orders for simultaneous execution.</span>
-  </WidgetShell>
-);

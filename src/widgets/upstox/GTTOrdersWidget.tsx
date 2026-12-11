@@ -61,7 +61,7 @@ export const GTTOrdersWidget: React.FC<GTTWidgetProps> = () => {
       const res = await upstoxApi.getGTTOrders(accessToken);
       setOrders(Array.isArray(res.data) ? res.data : []);
     } catch {
-      addToast('FAILED TO LOAD GTT ORDERS', 'error');
+      addToast("Couldn't load conditional orders", 'error');
     } finally {
       setLoading(false);
     }
@@ -75,10 +75,10 @@ export const GTTOrdersWidget: React.FC<GTTWidgetProps> = () => {
     if (!accessToken) return;
     try {
       await upstoxApi.cancelGTT(accessToken, order.gtt_order_id);
-      addToast('GTT CANCEL REQUEST SENT', 'info');
+      addToast('Cancel request sent', 'info');
       setTimeout(fetchGTTs, 500);
     } catch {
-      addToast('GTT CANCEL FAILED', 'error');
+      addToast("Couldn't cancel that order", 'error');
     }
   };
 
@@ -92,7 +92,7 @@ export const GTTOrdersWidget: React.FC<GTTWidgetProps> = () => {
           <Text weight="bold" size="md" color="primary">{val}</Text>
           <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
             <Badge label={item.exchange} variant={item.exchange?.includes('NSE') ? 'exchange-nse' : 'exchange-bse'} />
-            <Text size="xs" color="muted" weight="medium">{item.type === 'MULTIPLE' ? 'ENTRY+TARGET+SL' : 'ENTRY'}</Text>
+            <Text size="xs" color="muted" weight="medium">{item.type === 'MULTIPLE' ? 'Entry, target and stop' : 'Entry'}</Text>
           </div>
         </div>
       ),
@@ -145,8 +145,8 @@ export const GTTOrdersWidget: React.FC<GTTWidgetProps> = () => {
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <EmptyState
             icon={<Target size={48} color={COLOR.text.muted} strokeWidth={1} />}
-            message="No conditional orders"
-            subMessage="Place a GTT from the order entry widget's target icon — it'll show up here until triggered or cancelled."
+            message={accessToken ? 'No conditional orders' : 'Not connected'}
+            subMessage={accessToken ? 'Use the target icon in Order Entry to place an order that waits for a price.' : 'Connect Upstox to see your conditional orders.'}
           />
         </div>
       ) : (
@@ -174,9 +174,9 @@ export const GTTOrdersWidget: React.FC<GTTWidgetProps> = () => {
         </>
       )}
 
-      {status !== 'connected' && (
+      {status !== 'connected' && orders.length > 0 && (
         <div style={{ height: '28px', padding: '0 12px', background: COLOR.bg.surface, borderTop: BORDER.standard, display: 'flex', alignItems: 'center' }}>
-          <Text size="xs" color="down" weight="bold">Disconnected — GTT list may be stale</Text>
+          <Text size="xs" color="down" weight="bold">Disconnected: this list may be out of date</Text>
         </div>
       )}
     </WidgetShell>

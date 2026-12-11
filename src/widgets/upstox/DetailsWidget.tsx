@@ -61,10 +61,10 @@ const OrderView: React.FC<{ data: any }> = ({ data }) => {
     if (!accessToken) return;
     try {
       const res = await upstoxApi.cancelOrder(accessToken, raw.order_id || data.id);
-      if (res.status === 'success') { addToast('CANCEL REQUEST SENT', 'info'); setDetailsItem(null); }
-      else addToast(`CANCEL FAILED: ${res.errors?.[0]?.message}`, 'error');
+      if (res.status === 'success') { addToast('Cancel request sent', 'info'); setDetailsItem(null); }
+      else addToast(`Couldn't cancel: ${res.errors?.[0]?.message}`, 'error');
     } catch (err: any) {
-      addToast(`ERROR: ${err.response?.data?.errors?.[0]?.message || 'Service unavailable'}`, 'error');
+      addToast(err.response?.data?.errors?.[0]?.message || "Couldn't reach Upstox", 'error');
     }
   };
 
@@ -100,14 +100,14 @@ const OrderView: React.FC<{ data: any }> = ({ data }) => {
       </GroupBox>
 
       <GroupBox label="Pricing" style={groupBoxStyle}>
-        <KeyValue label="Order Price" value={toNum(raw.price) > 0 ? fmtPx(raw.price) : 'MARKET'} />
+        <KeyValue label="Order Price" value={toNum(raw.price) > 0 ? fmtPx(raw.price) : 'Market'} />
         <KeyValue label="Avg Price" value={toNum(raw.average_price || data.price) > 0 ? fmtPx(raw.average_price || data.price) : '—'} />
         <KeyValue label="Trigger Px" value={toNum(raw.trigger_price) > 0 ? fmtPx(raw.trigger_price) : '—'} />
         <KeyValue label="LTP" value={ltp > 0 ? fmtPx(ltp) : '—'} divider={false} />
       </GroupBox>
 
-      <GroupBox label="Flags" style={groupBoxStyle}>
-        <KeyValue label="AMO" value={raw.is_amo ? 'YES' : 'NO'} valueColor={raw.is_amo ? 'info' : 'primary'} />
+      <GroupBox label="Other" style={groupBoxStyle}>
+        <KeyValue label="AMO" value={raw.is_amo ? 'Yes' : 'No'} valueColor={raw.is_amo ? 'info' : 'primary'} />
         {raw.tag && <KeyValue label="Tag" value={raw.tag} />}
         {raw.status_message && (
           <KeyValue label="Message" value={<Text size="xs" color={statusLower === 'rejected' ? 'down' : 'secondary'}>{raw.status_message}</Text>} divider={false} />
@@ -119,15 +119,15 @@ const OrderView: React.FC<{ data: any }> = ({ data }) => {
         {isCancellable && (
           <>
             <Button variant="buy" style={{ flex: 1, minWidth: 70 }} onClick={() => { setSelectedSymbol(sym); setTimeout(() => openModifyModal(normalized), 0); }}>
-              MODIFY
+              Change
             </Button>
             <Button variant="danger" style={{ flex: 1, minWidth: 70 }} onClick={handleCancel}>
-              CANCEL
+              Cancel order
             </Button>
           </>
         )}
-        <Button variant="buy" style={{ flex: 1, minWidth: 60 }} onClick={() => { setSelectedSymbol(sym); setTimeout(() => openOrderModal('BUY'), 0); }}>BUY</Button>
-        <Button variant="sell" style={{ flex: 1, minWidth: 60 }} onClick={() => { setSelectedSymbol(sym); setTimeout(() => openOrderModal('SELL'), 0); }}>SELL</Button>
+        <Button variant="buy" style={{ flex: 1, minWidth: 60 }} onClick={() => { setSelectedSymbol(sym); setTimeout(() => openOrderModal('BUY'), 0); }}>Buy</Button>
+        <Button variant="sell" style={{ flex: 1, minWidth: 60 }} onClick={() => { setSelectedSymbol(sym); setTimeout(() => openOrderModal('SELL'), 0); }}>Sell</Button>
       </div>
     </div>
   );
@@ -144,10 +144,11 @@ const PositionView: React.FC<{ data: any }> = ({ data }) => {
   const ticker = getDisplayTicker({ ticker: meta.ticker || data.trading_symbol, name: meta.name, instrumentKey: key, fallback: data.trading_symbol || '--' });
   const sym = buildSymbolFromFeed(key, prices[key], meta);
   const ltp = toNum(prices[key]?.ltp, toNum(data.last_price));
-  const avg = toNum(data.buy_price || data.average_price);
   const qty = toNum(data.quantity);
+  const product: 'I' | 'D' = data.product === 'I' ? 'I' : 'D';
+  const avg = toNum(qty < 0 ? data.sell_price : data.buy_price) || toNum(data.average_price);
   const pnl = toNum(data.pnl, (ltp - avg) * qty);
-  const pct = avg > 0 ? ((ltp - avg) / avg) * 100 : 0;
+  const pct = avg > 0 ? ((ltp - avg) / avg) * 100 * (qty < 0 ? -1 : 1) : 0;
 
   return (
     <div style={{ padding: '12px 16px', flex: 1, overflowY: 'auto' }}>
@@ -157,7 +158,7 @@ const PositionView: React.FC<{ data: any }> = ({ data }) => {
             <Text size="lg" weight="bold" color="primary">{ticker}</Text>
             <Badge label={data.exchange || '--'} variant={(data.exchange || '') === 'NSE' ? 'exchange-nse' : 'exchange-bse'} />
           </div>
-          <Text size="xs" color="muted" style={{ marginTop: 3 }}>{data.product} · Intraday Position</Text>
+          <Text size="xs" color="muted" style={{ marginTop: 3 }}>{data.product === 'I' ? 'Intraday' : data.product === 'D' ? 'Delivery' : data.product} position</Text>
         </div>
         <div style={{ textAlign: 'right' }}>
           <Change value={pnl} format="absolute" size="sm" weight="bold" />
@@ -191,8 +192,8 @@ const PositionView: React.FC<{ data: any }> = ({ data }) => {
       </GroupBox>
 
       <div style={{ display: 'flex', gap: 6, marginTop: 16 }}>
-        <Button variant="buy" style={{ flex: 1 }} onClick={() => { setSelectedSymbol(sym); setTimeout(() => openOrderModal('BUY'), 0); }}>ADD</Button>
-        <Button variant="sell" style={{ flex: 1 }} onClick={() => { setSelectedSymbol(sym); setTimeout(() => openOrderModal('SELL'), 0); }}>EXIT</Button>
+        <Button variant={qty < 0 ? 'sell' : 'buy'} style={{ flex: 1 }} onClick={() => { setSelectedSymbol(sym); setTimeout(() => openOrderModal(qty < 0 ? 'SELL' : 'BUY', { product }), 0); }}>{qty < 0 ? 'Sell more' : 'Buy more'}</Button>
+        {qty !== 0 && <Button variant={qty < 0 ? 'buy' : 'sell'} style={{ flex: 1 }} onClick={() => { setSelectedSymbol(sym); setTimeout(() => openOrderModal(qty < 0 ? 'BUY' : 'SELL', { product, quantity: Math.abs(qty) }), 0); }}>Exit</Button>}
       </div>
     </div>
   );
@@ -258,8 +259,8 @@ const HoldingView: React.FC<{ data: any }> = ({ data }) => {
       </GroupBox>
 
       <div style={{ display: 'flex', gap: 6, marginTop: 16 }}>
-        <Button variant="buy" style={{ flex: 1 }} onClick={() => { setSelectedSymbol(sym); setTimeout(() => openOrderModal('BUY'), 0); }}>BUY MORE</Button>
-        <Button variant="sell" style={{ flex: 1 }} onClick={() => { setSelectedSymbol(sym); setTimeout(() => openOrderModal('SELL'), 0); }}>EXIT</Button>
+        <Button variant="buy" style={{ flex: 1 }} onClick={() => { setSelectedSymbol(sym); setTimeout(() => openOrderModal('BUY', { product: 'D' }), 0); }}>Buy more</Button>
+        <Button variant="sell" style={{ flex: 1 }} onClick={() => { setSelectedSymbol(sym); setTimeout(() => openOrderModal('SELL', { product: 'D', quantity: qty }), 0); }}>Sell</Button>
       </div>
     </div>
   );
@@ -269,7 +270,7 @@ const HoldingView: React.FC<{ data: any }> = ({ data }) => {
 const DetailsWidget: React.FC = () => {
   const { detailsItem, setDetailsItem } = useLayoutStore();
 
-  const typeLabel: Record<string, string> = { order: 'ORDER', position: 'POSITION', holding: 'HOLDING' };
+  const typeLabel: Record<string, string> = { order: 'Order', position: 'Position', holding: 'Holding' };
   const typeBg: Record<string, string> = { order: COLOR.semantic.info, position: COLOR.semantic.up, holding: COLOR.semantic.warning };
 
   return (
@@ -279,7 +280,7 @@ const DetailsWidget: React.FC = () => {
         {detailsItem ? (
           <>
             <div style={{ width: 6, height: 6, borderRadius: '50%', background: typeBg[detailsItem.type] }} />
-            <Text size="xs" weight="bold" style={{ letterSpacing: '0.08em' }}>{typeLabel[detailsItem.type]} DETAILS</Text>
+            <Text size="xs" weight="bold" style={{ letterSpacing: '0.08em' }}>{typeLabel[detailsItem.type]} details</Text>
             <div style={{ flex: 1 }} />
             <Button variant="ghost" size="xs" onClick={() => setDetailsItem(null)} title="Clear" style={{ padding: '0 6px' }}>
               <X size={13} />
@@ -288,7 +289,7 @@ const DetailsWidget: React.FC = () => {
         ) : (
           <>
             <Info size={13} color={COLOR.text.muted} />
-            <Text size="xs" color="muted" weight="medium">Details Panel</Text>
+            <Text size="xs" color="muted" weight="medium">Details</Text>
           </>
         )}
       </div>
@@ -309,12 +310,6 @@ const DetailsWidget: React.FC = () => {
         </div>
       )}
 
-      {/* Footer */}
-      <div style={{ height: 26, padding: '0 12px', background: COLOR.bg.surface, borderTop: BORDER.strong, display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-        <Text size="xs" color="muted" weight="bold" style={{ marginLeft: 'auto', letterSpacing: '0.05em' }}>
-          {detailsItem?.type === 'order' ? 'Upstox_OMS_v3' : detailsItem?.type === 'position' ? 'Upstox_POS_v2' : detailsItem ? 'Upstox_HOLD_v2' : 'Upstox_API_v2'}
-        </Text>
-      </div>
     </WidgetShell>
   );
 };

@@ -31,7 +31,7 @@ const CONTROL_H = ROW_HEIGHT.relaxed; // 36px — matches Button md, and react95
 
 export const OrderEntryWidget: React.FC<OrderWidgetProps> = ({ node }) => {
     const { selectedSymbol, setSelectedSymbol } = useSelectionStore();
-    const { orderMode, editingOrder, closeOrderModal } = useLayoutStore();
+    const { orderMode, orderPrefill, editingOrder, closeOrderModal } = useLayoutStore();
     const { accessToken, status, prices, funds, setInstrumentMeta } = useUpstoxStore();
     const { addToast } = useToastStore();
 
@@ -46,10 +46,6 @@ export const OrderEntryWidget: React.FC<OrderWidgetProps> = ({ node }) => {
     const [showSearch, setShowSearch] = useState(false);
 
     useEffect(() => {
-        if (orderMode) setSide(orderMode);
-    }, [orderMode]);
-
-    useEffect(() => {
         if (editingOrder) {
             const raw = editingOrder.raw;
             setSide(editingOrder.side as any);
@@ -61,10 +57,20 @@ export const OrderEntryWidget: React.FC<OrderWidgetProps> = ({ node }) => {
             setValidity(raw.validity as any);
         } else if (selectedSymbol) {
             const ltp = prices[selectedSymbol.instrument_key || '']?.ltp || selectedSymbol.ltp || 0;
-            if (orderType !== 'MARKET') setPrice(Number(ltp).toFixed(2));
-            setTriggerPrice(Number(ltp).toFixed(2));
+            setPrice(ltp > 0 ? Number(ltp).toFixed(2) : '');
+            setTriggerPrice(ltp > 0 ? Number(ltp).toFixed(2) : '');
+            setQty(1);
         }
-    }, [selectedSymbol, editingOrder]);
+    }, [selectedSymbol?.instrument_key, editingOrder]);
+
+    // After the reset above, so a Buy or Exit button's own quantity wins.
+    useEffect(() => {
+        if (editingOrder) return;
+        if (orderMode) setSide(orderMode);
+        if (orderPrefill.key !== selectedSymbol?.instrument_key) return;
+        if (orderPrefill.quantity) setQty(orderPrefill.quantity);
+        if (orderPrefill.product) setProductType(orderPrefill.product);
+    }, [orderMode, orderPrefill]);
 
     const currentLtp = useMemo(() => {
         if (!selectedSymbol) return 0;
@@ -76,11 +82,24 @@ export const OrderEntryWidget: React.FC<OrderWidgetProps> = ({ node }) => {
     const availableMargin = Number(funds?.available_margin ?? 0);
     const totalValue = qty * (orderType === 'MARKET' ? currentLtp : parseFloat(price) || currentLtp);
     const marginReq = productType === 'I' ? totalValue / 5 : totalValue;
-    const hasInsufficientFunds = isLive && availableMargin < marginReq;
+    // Only a buy needs the money up front: selling shares you own doesn't.
+    const hasInsufficientFunds = isLive && isBuy && !editingOrder && !!funds && availableMargin < marginReq;
+    const isIndex = !!selectedSymbol?.instrument_key?.includes('_INDEX');
+    const needsPrice = orderType === 'LIMIT' || orderType === 'SL';
+    const needsTrigger = orderType === 'SL' || orderType === 'SL-M';
+    const changePct = prices[selectedSymbol?.instrument_key || '']?.pChange ?? selectedSymbol?.changePct ?? 0;
+    const blocked = !isLive ? 'Connect Upstox to place orders'
+        : !selectedSymbol?.instrument_key ? 'Pick a symbol first'
+        : isIndex ? "An index can't be bought or sold directly"
+        : needsPrice && !(parseFloat(price) > 0) ? 'Enter a price'
+        : needsTrigger && !(parseFloat(triggerPrice) > 0) ? 'Enter a trigger price'
+        : null;
+    // A warning only: Upstox has the final say on margin.
+    const notice = blocked || (hasInsufficientFunds ? 'This may need more funds than you have' : null);
 
     const handleExecute = async () => {
         if (!isLive || !selectedSymbol?.instrument_key) {
-            addToast('OFFLINE', 'error');
+            addToast(blocked || 'Not connected', 'error');
             return;
         }
         setExecuting(true);
@@ -90,7 +109,7 @@ export const OrderEntryWidget: React.FC<OrderWidgetProps> = ({ node }) => {
                 product: productType,
                 validity,
                 price: (orderType === 'MARKET' || orderType === 'SL-M') ? 0 : parseFloat(price),
-                tag: 'ANTIGRAVITY_v2',
+                tag: 'PandaTrade',
                 instrument_token: selectedSymbol.instrument_key,
                 order_type: orderType,
                 transaction_type: side,
@@ -104,13 +123,13 @@ export const OrderEntryWidget: React.FC<OrderWidgetProps> = ({ node }) => {
                 : await upstoxApi.placeOrder(accessToken!, orderPayload as any);
 
             if (res.status === 'success') {
-                addToast('TRANSMITTED', 'success');
+                addToast(editingOrder ? 'Order updated' : `${isBuy ? 'Buy' : 'Sell'} order sent: ${qty} ${selectedSymbol.ticker}`, 'success');
                 if (editingOrder) closeOrderModal();
             } else {
-                addToast(res.errors?.[0]?.message || 'REJECTED', 'error');
+                addToast(res.errors?.[0]?.message || 'Upstox rejected the order', 'error');
             }
         } catch (err: any) {
-            console.error('[OrderEntry] 403 response body:', err.response?.data);
+            console.error('Order failed:', err.response?.data);
             addToast(err.response?.data?.errors?.[0]?.message || err.response?.data?.message || err.message, 'error');
         } finally {
             setExecuting(false);
@@ -132,12 +151,12 @@ export const OrderEntryWidget: React.FC<OrderWidgetProps> = ({ node }) => {
             {/* Header — two rows so nothing clips at narrow widths */}
             <WidgetShell.Toolbar height={LAYOUT.widgetHeaderH} style={{ padding: `0 ${SPACE[3]}` }}>
                 <span style={{ flex: 1, minWidth: 0, fontWeight: 600, fontSize: '0.875rem', color: COLOR.text.primary, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {selectedSymbol?.ticker || '---'}
+                    {editingOrder ? 'Change order: ' : ''}{selectedSymbol?.ticker || 'New order'}
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[1], flexShrink: 0 }}>
                     <ActionWrapper
                         onClick={() => {
-                            if (!selectedSymbol?.instrument_key) { addToast('SELECT A SYMBOL FIRST', 'error'); return; }
+                            if (!selectedSymbol?.instrument_key) { addToast('Pick a symbol first', 'error'); return; }
                             useConditionalOrderStore.getState().open({
                                 ticker: selectedSymbol.ticker,
                                 instrumentKey: selectedSymbol.instrument_key,
@@ -152,25 +171,25 @@ export const OrderEntryWidget: React.FC<OrderWidgetProps> = ({ node }) => {
                     >
                         <Target size={13} />
                     </ActionWrapper>
-                    <ActionWrapper onClick={() => setShowSearch(!showSearch)} active={showSearch}>
+                    <ActionWrapper onClick={() => setShowSearch(!showSearch)} active={showSearch} title="Change symbol" aria-label="Change symbol">
                         <Search size={13} />
                     </ActionWrapper>
-                    <ActionWrapper onClick={() => { setQty(1); setOrderType('MARKET'); }}>
+                    <ActionWrapper onClick={() => { setQty(1); setOrderType('MARKET'); }} title="Reset" aria-label="Reset">
                         <RotateCcw size={13} />
                     </ActionWrapper>
                 </div>
             </WidgetShell.Toolbar>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: `${SPACE[2]} ${SPACE[3]}`, borderBottom: BORDER.standard, gap: SPACE[2], flexShrink: 0 }}>
                 <Text size="xs" color="muted" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
-                    {selectedSymbol?.name || 'No symbol selected'}
+                    {selectedSymbol?.name || 'Pick a symbol with the search icon'}
                 </Text>
                 <div style={{ display: 'flex', alignItems: 'center', gap: SPACE[3], flexShrink: 0 }}>
                     {selectedSymbol && <Badge label={selectedSymbol.exchange} variant="info" />}
                     <div style={{ textAlign: 'right' }}>
                         <Price value={currentLtp} size="md" weight="black" />
-                        <Text size="xs" color="up" weight="black">
-                            {(selectedSymbol?.changePct || 0).toFixed(2)}%
-                        </Text>
+                        {currentLtp > 0 && <Text size="xs" color={changePct > 0 ? 'up' : changePct < 0 ? 'down' : 'muted'} weight="black">
+                            {changePct > 0 ? '+' : ''}{Number(changePct).toFixed(2)}%
+                        </Text>}
                     </div>
                 </div>
             </div>
@@ -257,25 +276,30 @@ export const OrderEntryWidget: React.FC<OrderWidgetProps> = ({ node }) => {
             <div style={{ borderTop: BORDER.standard, background: COLOR.bg.surface, flexShrink: 0 }}>
                 <div style={{ padding: `${SPACE[2]} ${SPACE[3]}` }}>
                     <KeyValue
-                        label="Required margin"
-                        value={`₹${marginReq.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                        label="Approx. cost"
+                        value={!(marginReq > 0) ? '—' : `₹${marginReq.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                         valueColor={hasInsufficientFunds ? 'down' : 'primary'}
                         divider={false}
                         style={{ paddingLeft: 0, paddingRight: 0 }}
                     />
                     <KeyValue
-                        label="Available margin"
-                        value={`₹${availableMargin.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-                        valueColor="up"
+                        label="Available funds"
+                        value={funds ? `₹${availableMargin.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—'}
+                        valueColor="primary"
                         divider={false}
                         style={{ paddingLeft: 0, paddingRight: 0 }}
                     />
                 </div>
+                {notice && (
+                    <div style={{ padding: `0 ${SPACE[3]}` }}>
+                        <Text size="xs" color={hasInsufficientFunds ? 'down' : 'muted'}>{notice}</Text>
+                    </div>
+                )}
                 <div style={{ display: 'flex', gap: SPACE[2], padding: `${SPACE[2]} ${SPACE[3]} ${SPACE[3]}` }}>
                     <Button
                         variant={isBuy ? 'buy' : 'sell'}
                         size="md"
-                        disabled={executing || hasInsufficientFunds}
+                        disabled={executing || !!blocked}
                         onClick={handleExecute}
                         loading={executing}
                         style={{ flex: 1 }}

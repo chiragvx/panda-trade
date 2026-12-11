@@ -19,7 +19,9 @@ export const Price: React.FC<PriceProps> = ({
   weight = 'medium',
   color = COLOR.text.primary,
   flash,
-}) => (
+}) => !(Number(value) > 0) ? (
+  <span style={{ color: COLOR.text.muted, fontFamily: TYPE.family.mono, fontSize: TYPE.size[size] }}>—</span>
+) : (
   <span
     style={{ fontFamily: TYPE.family.mono, whiteSpace: 'nowrap', letterSpacing: TYPE.letterSpacing.tight }}
     className={flash === 'up' ? 'price-flash-up' : flash === 'down' ? 'price-flash-down' : ''}

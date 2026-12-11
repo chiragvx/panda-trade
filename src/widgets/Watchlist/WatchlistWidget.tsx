@@ -14,6 +14,7 @@ import {
   Change,
   Button,
   DataTable,
+  EmptyState,
   HoverActions,
   ActionWrapper,
   WidgetShell
@@ -44,6 +45,8 @@ const PriceCell = ({ symbol }: { symbol: SymbolData }) => {
   const flash = usePriceFlash(price);
   return <Price value={price} currency="" size="md" flash={flash} weight="bold" />;
 };
+
+const shortNumber = (n: number) => !n ? '—' : n >= 1e7 ? `${(n / 1e7).toFixed(1)}Cr` : n >= 1e5 ? `${(n / 1e5).toFixed(1)}L` : n.toLocaleString('en-IN');
 
 export const WatchlistWidget: React.FC = () => {
   const { 
@@ -87,9 +90,9 @@ export const WatchlistWidget: React.FC = () => {
         switch (sortCol) {
           case 'SYMBOL': valA = a.ticker; valB = b.ticker; break;
           case 'LTP': valA = a.ltp; valB = b.ltp; break;
-          case 'CHG': valA = a.change; valB = b.change; break;
-          case '%CHG': valA = a.changePct; valB = b.changePct; break;
-          case 'VOLUME': valA = a.volume; valB = b.volume; break;
+          case 'change': valA = a.change; valB = b.change; break;
+          case 'changePct': valA = a.changePct; valB = b.changePct; break;
+          case 'volume': valA = a.volume; valB = b.volume; break;
           case 'DELIVERY%': valA = a.deliveryPct; valB = b.deliveryPct; break;
           default: valA = 0; valB = 0;
         }
@@ -104,6 +107,7 @@ export const WatchlistWidget: React.FC = () => {
 
 
   const handleSelectResult = (res: any) => {
+    if (activeWatchlist?.keys.includes(res.instrumentKey)) { addToast(`${res.ticker} is already in ${activeWatchlist.name}`, 'info'); return; }
     addKeyToActive(res.instrumentKey);
     setInstrumentMeta({ [res.instrumentKey]: { ticker: res.ticker, name: res.name, exchange: res.exchange } });
     addToast(`Added ${res.ticker} to ${activeWatchlist.name}`, 'success');
@@ -135,12 +139,12 @@ export const WatchlistWidget: React.FC = () => {
         onClick: () => { openOrderModal('SELL'); } 
       },
       { 
-        label: 'View Fundamentals', 
+        label: 'Fundamentals', 
         icon: <Info size={14} />, 
         variant: 'muted' as const,
         onClick: () => { 
             setSelectedSymbol(symbol); 
-            if ((window as any).replaceTab) (window as any).replaceTab('fundamentals');
+            (window as any).targetWidget?.('fundamentals');
         } 
       }
     ];
@@ -153,7 +157,7 @@ export const WatchlistWidget: React.FC = () => {
     {
       key: 'SYMBOL',
       label: 'SYMBOL',
-      width: 140,
+      width: 128,
       sortable: true,
       render: (_: any, symbol: SymbolData, idx: number) => {
         const displaySymbol = getDisplayTicker({
@@ -186,7 +190,7 @@ export const WatchlistWidget: React.FC = () => {
       width: 80,
       align: 'right' as const,
       sortable: true,
-      render: (_: any, s: SymbolData) => <Change value={s.change || 0} format="absolute" size="xs" weight="medium" />
+      render: (_: any, s: SymbolData) => s.ltp ? <Change value={s.change || 0} format="absolute" size="xs" weight="medium" /> : <Text size="xs" color="muted">—</Text>
     },
     {
       key: 'changePct',
@@ -194,7 +198,7 @@ export const WatchlistWidget: React.FC = () => {
       width: 80,
       align: 'right' as const,
       sortable: true,
-      render: (val: any) => <Change value={val || 0} format="percent" size="sm" weight="medium" />
+      render: (val: any, s: SymbolData) => s.ltp ? <Change value={val || 0} format="percent" size="sm" weight="medium" /> : <Text size="xs" color="muted">—</Text>
     },
     {
       key: 'volume',
@@ -202,7 +206,7 @@ export const WatchlistWidget: React.FC = () => {
       width: 90,
       align: 'right' as const,
       sortable: true,
-      render: (val: any) => <Text size="xs" color="muted">{(Number(val || 0) / 1000000).toFixed(2)}M</Text>
+      render: (val: any) => <Text size="xs" color="muted">{shortNumber(Number(val || 0))}</Text>
     },
     {
         key: 'actions',
@@ -211,12 +215,12 @@ export const WatchlistWidget: React.FC = () => {
         render: (_: any, symbol: SymbolData, idx: number) => (
             <HoverActions 
                 isVisible={hoveredIndex === idx}
-                onBuy={() => { setSelectedSymbol(symbol); setTimeout(() => openOrderModal('BUY'), 0); }}
-                onSell={() => { setSelectedSymbol(symbol); setTimeout(() => openOrderModal('SELL'), 0); }}
-                onInfo={() => { setSelectedSymbol(symbol); if ((window as any).replaceTab) (window as any).replaceTab('fundamentals'); }}
+                onBuy={symbol.instrument_key?.includes('_INDEX') ? undefined : () => { setSelectedSymbol(symbol); setTimeout(() => openOrderModal('BUY'), 0); }}
+                onSell={symbol.instrument_key?.includes('_INDEX') ? undefined : () => { setSelectedSymbol(symbol); setTimeout(() => openOrderModal('SELL'), 0); }}
+                onInfo={() => { setSelectedSymbol(symbol); (window as any).targetWidget?.('fundamentals'); }}
                 onChart={() => { 
                     setSelectedSymbol(symbol); 
-                    if ((window as any).targetWidget) (window as any).targetWidget('chart'); 
+                    (window as any).targetWidget?.('chart'); 
                 }}
                 onDelete={() => removeKeyFromActive(symbol.instrument_key!)}
             />
@@ -232,6 +236,7 @@ export const WatchlistWidget: React.FC = () => {
           <div 
             key={w.id} 
             onClick={() => setActiveWatchlist(w.id)}
+            title="Double-click to rename"
             onDoubleClick={() => { setEditingId(w.id); setEditValue(w.name); }}
             style={{ 
               display: 'flex', alignItems: 'center', gap: '8px', padding: '0 12px', height: '32px',
@@ -247,8 +252,8 @@ export const WatchlistWidget: React.FC = () => {
                 autoFocus
                 value={editValue}
                 onChange={e => setEditValue(e.target.value)}
-                onBlur={() => { renameWatchlist(w.id, editValue); setEditingId(null); }}
-                onKeyDown={e => { if (e.key === 'Enter') { renameWatchlist(w.id, editValue); setEditingId(null); } }}
+                onBlur={() => { if (editValue.trim()) renameWatchlist(w.id, editValue.trim()); setEditingId(null); }}
+                onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); else if (e.key === 'Escape') { setEditValue(w.name); setEditingId(null); } }}
                 style={{ background: COLOR.bg.surface, border: 'none', color: COLOR.text.primary, fontSize: TYPE.size.xs, width: '80px', outline: 'none', fontFamily: TYPE.family.mono }}
               />
             ) : (
@@ -263,7 +268,8 @@ export const WatchlistWidget: React.FC = () => {
             )}
             {watchlists.length > 1 && activeWatchlistId === w.id && !editingId && (
                 <span
-                  onClick={(e) => { e.stopPropagation(); deleteWatchlist(w.id); }}
+                  title="Delete this watchlist"
+                  onClick={(e) => { e.stopPropagation(); if (!w.keys.length || window.confirm(`Delete "${w.name}" and its ${w.keys.length} symbols?`)) deleteWatchlist(w.id); }}
                   onMouseEnter={(e) => { e.currentTarget.style.color = COLOR.semantic.down; }}
                   onMouseLeave={(e) => { e.currentTarget.style.color = COLOR.text.muted; }}
                   style={{ display: 'inline-flex', color: COLOR.text.muted, cursor: 'pointer' }}
@@ -284,12 +290,14 @@ export const WatchlistWidget: React.FC = () => {
 
       {/* Search Bar — uses shared WidgetSymbolSearch for consistent dropdown */}
       <div style={{ borderBottom: BORDER.standard }}>
-        <WidgetSymbolSearch onSelect={handleSelectResult} placeholder="Search symbols..." />
+        <WidgetSymbolSearch onSelect={handleSelectResult} placeholder="Add a symbol" />
       </div>
 
       {/* Data Table */}
       <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-        <DataTable 
+        {sortedAndFiltered.length === 0 ? (
+          <EmptyState message="This watchlist is empty" subMessage="Search above to add a stock, fund or index." />
+        ) : <DataTable 
             data={sortedAndFiltered}
             columns={columns}
             onRowClick={(item) => setSelectedSymbol(item)}
@@ -298,10 +306,13 @@ export const WatchlistWidget: React.FC = () => {
             onRowMouseLeave={() => setHoveredIndex(null)}
             sortCol={sortCol}
             sortDir={sortDir}
-            onSort={setSortCol}
+            onSort={(col) => {
+              if (sortCol === col) setSortDir(d => d === 'asc' ? 'desc' : 'asc');
+              else { setSortCol(col); setSortDir(col === 'SYMBOL' ? 'asc' : 'desc'); }
+            }}
             stickyFirstColumn
             stickyLastColumn
-        />
+        />}
       </div>
     </WidgetShell>
   );

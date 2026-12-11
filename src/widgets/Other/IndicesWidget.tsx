@@ -80,11 +80,11 @@ export const IndicesWidget: React.FC = () => {
                 position="sticky"
                 onInfo={() => {
                     setSelectedSymbol({ ...item, ticker: item.ticker, name: item.ticker });
-                    if ((window as any).replaceTab) (window as any).replaceTab('fundamentals');
+                    (window as any).targetWidget?.('fundamentals');
                 }}
                 onChart={() => {
                     setSelectedSymbol({ ...item, ticker: item.ticker, name: item.ticker });
-                    if ((window as any).targetWidget) (window as any).targetWidget('chart');
+                    (window as any).targetWidget?.('chart');
                 }}
                 extraActions={
                     <Tooltip content="Option Chain" position="left">
@@ -92,7 +92,7 @@ export const IndicesWidget: React.FC = () => {
                             onClick={(e) => {
                                 e.stopPropagation();
                                 setSelectedSymbol({ ...item, ticker: item.ticker, name: item.ticker });
-                                if ((window as any).replaceTab) (window as any).replaceTab('option-chain');
+                                (window as any).targetWidget?.('options-chain');
                             }}
                             style={{
                                 width: '32px', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',

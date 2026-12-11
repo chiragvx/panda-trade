@@ -27,6 +27,7 @@ const toNumber = (value: unknown, fallback = 0) => {
 const UpstoxHoldings: React.FC = () => {
     const rawHoldings = useUpstoxStore((s) => s.holdings);
     const prices = useUpstoxStore((s) => s.prices);
+    const connected = useUpstoxStore((s) => !!s.accessToken);
     const { openOrderModal, openHoldingDetails, setDetailsItem } = useLayoutStore();
     const { setSelectedSymbol } = useSelectionStore();
     const { openContextMenu } = useContextMenuStore();
@@ -48,7 +49,7 @@ const UpstoxHoldings: React.FC = () => {
             const fallbackLtp = toNumber(h?.last_price ?? h?.ltp);
             const ltp = Number.isFinite(liveLtp) ? liveLtp : fallbackLtp;
             const marketValue = qty * ltp;
-            const pnl = toNumber(h?.pnl, (ltp - avgCost) * qty);
+            const pnl = avgCost > 0 && ltp > 0 ? (ltp - avgCost) * qty : toNumber(h?.pnl);
             const pnlPct = avgCost > 0 && qty > 0 ? (pnl / (avgCost * qty)) * 100 : 0;
             const rawSymbol = String(h?.trading_symbol || h?.tradingsymbol || h?.symbol || '--');
             const name = String(h?.name || h?.company_name || '');
@@ -90,31 +91,31 @@ const UpstoxHoldings: React.FC = () => {
     }, [holdings, sortCol, sortDir]);
 
     const handleSelect = (item: any) => {
-        setSelectedSymbol({ ticker: item.symbol, instrument_key: item.instrument_token } as any);
+        setSelectedSymbol({ ticker: item.symbol, name: item.raw?.company_name || item.symbol, exchange: item.exchange, instrument_key: item.instrument_token, ltp: item.ltp, change: 0, changePct: 0, volume: 0, open: 0, high: 0, low: 0, close: 0 });
     };
 
     const handleAction = (item: any, type: 'BUY' | 'SELL') => {
         handleSelect(item);
-        setTimeout(() => openOrderModal(type), 0);
+        setTimeout(() => openOrderModal(type, { product: 'D', quantity: type === 'SELL' ? item.quantity : undefined }), 0);
     };
 
     const handleRightClick = (e: React.MouseEvent, item: any) => {
         e.preventDefault();
         const options: ContextMenuOption[] = [
             { 
-                label: 'BUY MORE', 
+                label: 'Buy more', 
                 icon: <ArrowUpCircle size={14} />, 
                 variant: 'info',
                 onClick: () => handleAction(item, 'BUY')
             },
             { 
-                label: 'EXIT POSITION', 
+                label: 'Sell', 
                 icon: <ArrowDownCircle size={14} />, 
                 variant: 'danger',
                 onClick: () => handleAction(item, 'SELL')
             },
             { 
-                label: 'HOLDING DETAILS', 
+                label: 'Details', 
                 icon: <Info size={14} />, 
                 variant: 'muted',
                 onClick: () => { openHoldingDetails(item.raw); } 
@@ -155,7 +156,7 @@ const UpstoxHoldings: React.FC = () => {
         },
         {
             key: 'marketValue',
-            label: 'Cur Value',
+            label: 'Value',
             align: 'right' as const,
             width: 120,
             sortable: true,
@@ -163,7 +164,7 @@ const UpstoxHoldings: React.FC = () => {
         },
         {
             key: 'pnl',
-            label: 'PnL',
+            label: 'P&L',
             align: 'right' as const,
             width: 130,
             sortable: true,
@@ -185,7 +186,7 @@ const UpstoxHoldings: React.FC = () => {
         },
         {
             key: 'pnlPct',
-            label: '% Chg',
+            label: 'Return',
             align: 'right' as const,
             width: 80,
             sortable: true,
@@ -196,15 +197,15 @@ const UpstoxHoldings: React.FC = () => {
     return (
         <WidgetShell>
             {/* Portfolio Summary */}
-            <div style={{ display: 'flex', gap: '32px', padding: '12px 16px', background: COLOR.bg.surface, borderBottom: BORDER.standard }}>
+            {holdings.length > 0 && <div style={{ display: 'flex', gap: '32px', padding: '12px 16px', background: COLOR.bg.surface, borderBottom: BORDER.standard }}>
                 <div>
-                    <Text variant="label" size="xs" weight="bold" color="muted" block style={{ letterSpacing: '0.05em' }}>Total Market Value</Text>
+                    <Text variant="label" size="xs" weight="bold" color="muted" block style={{ letterSpacing: '0.05em' }}>Worth now</Text>
                     <Text size="xl" weight="bold" color="primary">
                         ₹{totalValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                     </Text>
                 </div>
                 <div>
-                    <Text variant="label" size="xs" weight="bold" color="muted" block style={{ letterSpacing: '0.05em' }}>Unrealized PnL</Text>
+                    <Text variant="label" size="xs" weight="bold" color="muted" block style={{ letterSpacing: '0.05em' }}>Profit / loss</Text>
                     <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
                         <Text size="xl" weight="bold" color={totalPnL >= 0 ? 'up' : 'down'}>
                             {totalPnL >= 0 ? '+' : ''}₹{totalPnL.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
@@ -214,14 +215,14 @@ const UpstoxHoldings: React.FC = () => {
                         </Text>
                     </div>
                 </div>
-            </div>
+            </div>}
 
             <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
                 {holdings.length === 0 ? (
                     <EmptyState 
                         icon={<Wallet size={48} />} 
-                        message="No holdings found" 
-                        subMessage="Long term investments will appear here once settled."
+                        message={connected ? 'No holdings yet' : 'Not connected'}
+                        subMessage={connected ? 'Shares you own will show up here.' : 'Connect Upstox to see your holdings.'}
                     />
                 ) : (
                     <DataTable
@@ -236,9 +237,6 @@ const UpstoxHoldings: React.FC = () => {
                 )}
             </div>
 
-            <div style={{ height: '32px', padding: '0 12px', background: COLOR.bg.surface, borderTop: BORDER.strong, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text size="xs" color="muted" weight="bold" style={{ letterSpacing: '0.05em' }}>Source: Upstox_Holdings_Pro_v3</Text>
-            </div>
         </WidgetShell>
     );
 };

@@ -23,7 +23,7 @@ const UpstoxCallback: React.FC = () => {
             handleExchange(code);
         } else {
             setStatus('error');
-            setErrorMsg('Missing authorization code or API credentials. Ensure your API Key and Secret are saved in the dashboard.');
+            setErrorMsg("Upstox didn't send a login code, or your API key isn't saved in this browser. Enter your key and secret, then log in again.");
         }
     }, [location]);
 
@@ -37,13 +37,6 @@ const UpstoxCallback: React.FC = () => {
             const redirectUri = window.location.origin + window.location.pathname;
             setDebugInfo({ uri: redirectUri, port: window.location.port });
 
-            console.log('[Upstox] Handshake Protocol Initiated', {
-                uri: redirectUri,
-                hasKey: !!apiKey,
-                hasSecret: !!apiSecret,
-                codeLength: code?.length
-            });
-
             const data = await upstoxApi.exchangeCodeForToken(code, apiKey, apiSecret, redirectUri);
 
             if (data.access_token) {
@@ -51,14 +44,14 @@ const UpstoxCallback: React.FC = () => {
                 setStatus('success');
                 setTimeout(() => navigate('/app'), 2000);
             } else {
-                throw new Error(data.message || 'AUTHENTICATION_CREDENTIAL_MISMATCH');
+                throw new Error(data.message || "Upstox didn't accept the API key and secret");
             }
         } catch (err: any) {
             console.error('[Upstox] HANDSHAKE_FAULT:', err.response?.data || err.message);
             setStatus('error');
 
             const rawError = err.response?.data?.errors?.[0]?.message || err.response?.data?.message || err.message;
-            setErrorMsg(rawError === 'invalid_grant' ? 'Invalid or expired code: this authorization code has already been used or has expired.' : rawError);
+            setErrorMsg(rawError === 'invalid_grant' ? 'This login link has expired or was already used. Log in again.' : rawError);
         }
     };
 
@@ -101,10 +94,10 @@ const UpstoxCallback: React.FC = () => {
                                     <Hourglass size={32} />
                                     <div style={{ textAlign: 'center' }}>
                                         <div style={{ fontSize: TYPE.size.md, fontWeight: TYPE.weight.bold, color: COLOR.text.primary, marginBottom: SPACE[1] }}>
-                                            Token Exchange
+                                            Connecting…
                                         </div>
                                         <div style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted }}>
-                                            Negotiating secure session with Upstox&hellip;
+                                            Logging you in to Upstox
                                         </div>
                                     </div>
                                 </motion.div>
@@ -121,10 +114,10 @@ const UpstoxCallback: React.FC = () => {
                                     <ShieldCheck size={32} color={COLOR.semantic.up} />
                                     <div style={{ textAlign: 'center' }}>
                                         <div style={{ fontSize: TYPE.size.md, fontWeight: TYPE.weight.bold, color: COLOR.semantic.up, marginBottom: SPACE[1] }}>
-                                            Access Granted
+                                            Connected
                                         </div>
                                         <div style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted }}>
-                                            Redirecting to terminal&hellip;
+                                            Opening your terminal…
                                         </div>
                                     </div>
                                 </motion.div>
@@ -140,7 +133,7 @@ const UpstoxCallback: React.FC = () => {
                                 >
                                     <ServerCrash size={32} color={COLOR.semantic.down} />
                                     <div style={{ fontSize: TYPE.size.md, fontWeight: TYPE.weight.bold, color: COLOR.semantic.down }}>
-                                        Handshake Failed
+                                        Couldn't connect
                                     </div>
 
                                     <Frame variant="field" style={{ width: '100%', padding: SPACE[2], boxSizing: 'border-box' }}>
@@ -149,20 +142,9 @@ const UpstoxCallback: React.FC = () => {
                                         </div>
                                     </Frame>
 
-                                    {debugInfo && debugInfo.port !== '5173' && (
-                                        <Frame
-                                            variant="status"
-                                            style={{ display: 'flex', gap: SPACE[2], alignItems: 'flex-start', padding: SPACE[2], width: '100%', boxSizing: 'border-box' }}
-                                        >
-                                            <AlertCircle size={14} color={COLOR.semantic.warning} style={{ flexShrink: 0, marginTop: 2 }} />
-                                            <span style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.bold, color: COLOR.text.primary, textAlign: 'left' }}>
-                                                Port mismatch: detected port {debugInfo.port}. If your app is registered on 5173, the exchange will fail.
-                                            </span>
-                                        </Frame>
-                                    )}
 
                                     <Button onClick={() => navigate('/api')} style={{ marginTop: SPACE[1] }}>
-                                        Reconfigure API
+                                        Back to connections
                                     </Button>
                                 </motion.div>
                             )}
@@ -170,11 +152,6 @@ const UpstoxCallback: React.FC = () => {
                     </WindowContent>
                 </Window>
 
-                <div style={{ marginTop: SPACE[3], display: 'flex', justifyContent: 'center' }}>
-                    <span style={{ fontSize: '0.625rem', color: COLOR.text.onBase, opacity: 0.7, letterSpacing: TYPE.letterSpacing.wide }}>
-                        UPSTOX OAUTH v2 &middot; TLS 1.3
-                    </span>
-                </div>
             </motion.div>
         </div>
     );

@@ -83,10 +83,10 @@ const ActivityWidget: React.FC = () => {
     if (!accessToken) return;
     try {
       const res = await upstoxApi.cancelOrder(accessToken, orderId);
-      if (res.status === 'success') { addToast('CANCEL REQUEST SENT', 'info'); setTimeout(fetchAll, 600); }
-      else addToast(`CANCEL FAILED: ${res.errors?.[0]?.message}`, 'error');
+      if (res.status === 'success') { addToast('Cancel request sent', 'info'); setTimeout(fetchAll, 600); }
+      else addToast(`Couldn't cancel: ${res.errors?.[0]?.message}`, 'error');
     } catch (err: any) {
-      addToast(`ERROR: ${err.response?.data?.errors?.[0]?.message || 'Service unavailable'}`, 'error');
+      addToast(err.response?.data?.errors?.[0]?.message || "Couldn't reach Upstox", 'error');
     }
   };
 
@@ -133,14 +133,14 @@ const ActivityWidget: React.FC = () => {
       render: (v: number) => <Text size="sm" weight="medium">{v}</Text>,
     },
     {
-      key: 'trigger_price', label: 'Trig Px', align: 'right' as const, width: 76, sortable: true,
+      key: 'trigger_price', label: 'Trigger', align: 'right' as const, width: 76, sortable: true,
       render: (v: number) => v > 0 ? <Price value={v} size="xs" color="warning" /> : <Text color="muted" size="xs">—</Text>,
     },
     {
-      key: 'price', label: 'Avg Px', align: 'right' as const, width: 84, sortable: true,
+      key: 'price', label: 'Price', align: 'right' as const, width: 84, sortable: true,
       render: (v: any, item: any) => {
         const px = toNum(item.average_price) || toNum(v);
-        return px > 0 ? <Price value={px} size="sm" weight="bold" /> : <Text color="muted" size="xs">MKT</Text>;
+        return px > 0 ? <Price value={px} size="sm" weight="bold" /> : <Text color="muted" size="xs">Market</Text>;
       },
     },
     {
@@ -182,7 +182,7 @@ const ActivityWidget: React.FC = () => {
               onBuy={() => { setSelectedSymbol(resolveSymbolFromRaw(item)); setTimeout(() => openOrderModal('BUY'), 0); }}
               onSell={() => { setSelectedSymbol(resolveSymbolFromRaw(item)); setTimeout(() => openOrderModal('SELL'), 0); }}
               extraActions={isCancellable ? (
-                <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); openModifyModal(normalized); }} style={{ padding: '0 4px', color: COLOR.text.primary }} title="Modify">
+                <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setSelectedSymbol(resolveSymbolFromRaw(item)); openModifyModal(normalized); }} style={{ padding: '0 4px', color: COLOR.text.primary }} title="Modify">
                   <Edit2 size={13} />
                 </Button>
               ) : undefined}
@@ -358,8 +358,8 @@ const ActivityWidget: React.FC = () => {
             icon={tab === 'orders' ? <ShoppingBag size={40} color={COLOR.text.muted} strokeWidth={1} /> :
                   tab === 'positions' ? <TrendingUp size={40} color={COLOR.text.muted} strokeWidth={1} /> :
                   <Wallet size={40} color={COLOR.text.muted} strokeWidth={1} />}
-            message={`No ${tab}`}
-            subMessage={tab === 'orders' ? 'Placed orders will appear here.' :
+            message={accessToken ? `No ${tab}` : 'Not connected'}
+            subMessage={!accessToken ? 'Connect Upstox to see your activity.' : tab === 'orders' ? 'Placed orders will appear here.' :
                        tab === 'positions' ? 'Open intraday positions will appear here.' :
                        'Long-term holdings will appear here.'}
           />
@@ -404,11 +404,6 @@ const ActivityWidget: React.FC = () => {
             <Change value={holdPnl} format="absolute" size="xs" weight="bold" />
           </>
         )}
-        <div style={{ marginLeft: 'auto' }}>
-          <Text size="xs" color="muted" weight="bold" style={{ letterSpacing: '0.05em' }}>
-            {tab === 'orders' ? 'Upstox_OMS_v3' : tab === 'positions' ? 'Upstox_POS_v2' : 'Upstox_HOLD_v2'}
-          </Text>
-        </div>
       </div>
     </WidgetShell>
   );

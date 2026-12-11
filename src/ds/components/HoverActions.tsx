@@ -65,7 +65,7 @@ export const HoverActions: React.FC<HoverActionsProps> = ({
                 square
                 size="sm"
                 onClick={(e) => { e.stopPropagation(); onInfo(); }}
-                title="View Fundamentals"
+                title="Details"
                 style={{ color: COLOR.text.muted }}
               >
                 <Info size={14} strokeWidth={1.75} />
@@ -77,7 +77,7 @@ export const HoverActions: React.FC<HoverActionsProps> = ({
                 square
                 size="sm"
                 onClick={(e) => { e.stopPropagation(); onChart(); }}
-                title="Open Chart"
+                title="Chart"
                 style={{ color: COLOR.text.muted }}
               >
                 <BarChart3 size={14} strokeWidth={1.75} />
@@ -90,13 +90,14 @@ export const HoverActions: React.FC<HoverActionsProps> = ({
               </div>
             )}
 
-            <Separator orientation="vertical" size="1.25rem" />
+            {(onBuy || onSell) && <Separator orientation="vertical" size="1.25rem" />}
 
             {onBuy && (
               <Button
                 square
                 size="sm"
                 onClick={(e) => { e.stopPropagation(); onBuy(); }}
+                title="Buy"
                 style={{ color: COLOR.semantic.up, fontWeight: 700 }}
               >
                 B
@@ -108,6 +109,7 @@ export const HoverActions: React.FC<HoverActionsProps> = ({
                 square
                 size="sm"
                 onClick={(e) => { e.stopPropagation(); onSell(); }}
+                title="Sell"
                 style={{ color: COLOR.semantic.down, fontWeight: 700 }}
               >
                 S

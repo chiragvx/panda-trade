@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { Model, IJsonModel, Actions, DockLocation } from 'flexlayout-react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { Model } from 'flexlayout-react';
 import { TopBar } from './components/TopBar/TopBar';
 import { LayoutManager } from './LayoutManager';
 import { DisclaimerModal } from './components/DisclaimerModal';
@@ -14,18 +14,16 @@ import UpstoxCallback from './components/UpstoxCallback';
 import LandingPage from './layout/LandingPage';
 import { DesignSystemShowcase } from './layout/DesignSystemShowcase';
 import { useUpstoxStore } from './store/useUpstoxStore';
-import { useSettingsStore } from './store/useSettingsStore';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useUpstoxBridge } from './hooks/useUpstoxBridge';
 import { Analytics } from '@vercel/analytics/react';
 import { DVDEasterEgg } from './components/EasterEgg/DVDVideo';
 import { ShieldAlert, X } from 'lucide-react';
 import { TYPE, COLOR } from './ds/tokens';
-import { humanizeLabel } from './ds/textFormat';
 import { ActionWrapper, Text } from './ds';
 import { Frame, Button as R95Button } from 'react95';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CASUAL_LAYOUT } from './constants/layouts';
+import { loadSavedModel, openWidget } from './workspace';
 import { ApiPage } from './layout/ApiPage';
 
 const queryClient = new QueryClient({
@@ -45,8 +43,6 @@ interface WorkspaceShellProps {
   isOnline: boolean;
   dismissedNetworkMsg: boolean;
   setDismissedNetworkMsg: React.Dispatch<React.SetStateAction<boolean>>;
-  apiFailures: string[];
-  setDismissedApis: React.Dispatch<React.SetStateAction<string[]>>;
   navigate: ReturnType<typeof useNavigate>;
   isTransitioning: boolean;
   isIdle: boolean;
@@ -61,8 +57,6 @@ const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   isOnline,
   dismissedNetworkMsg,
   setDismissedNetworkMsg,
-  apiFailures,
-  setDismissedApis,
   navigate,
   isTransitioning,
   isIdle,
@@ -86,8 +80,8 @@ const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           <Frame variant="window" shadow style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 20px' }}>
             <div style={{ width: '8px', height: '8px', background: COLOR.semantic.down, flexShrink: 0 }} />
             <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <Text size="xs" weight="bold" color="primary">{humanizeLabel('TERMINAL_UNSTABLE')}</Text>
-              <Text size="xs" weight="bold" color="down">Network disconnected. Re-syncing gateway...</Text>
+              <Text size="xs" weight="bold" color="primary">You're offline</Text>
+              <Text size="xs" weight="bold" color="down">Prices won't update until you reconnect.</Text>
             </div>
             <ActionWrapper
               onClick={() => setDismissedNetworkMsg(true)}
@@ -100,38 +94,6 @@ const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           </Frame>
         </motion.div>
       )}
-      {apiFailures.map((apiName, idx) => (
-        <motion.div
-          key={apiName}
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: 20 }}
-          style={{
-            position: 'fixed',
-            top: `${160 + idx * 56}px`,
-            right: '24px',
-            zIndex: 10002,
-            pointerEvents: 'none',
-          }}
-        >
-          <Frame variant="window" shadow style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '10px 16px' }}>
-            <div style={{ alignSelf: 'stretch', width: '4px', flexShrink: 0, background: COLOR.semantic.down }} />
-            <ShieldAlert size={16} color={COLOR.semantic.down} />
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <Text size="xs" weight="bold" color="down">[{humanizeLabel('API_FAIL')}]</Text>
-              <Text size="xs" weight="bold" color="primary">{humanizeLabel(apiName)}</Text>
-            </div>
-            <ActionWrapper
-              onClick={() => setDismissedApis((v) => [...v, apiName])}
-              style={{ marginLeft: '8px', pointerEvents: 'auto' }}
-              title="Dismiss"
-              aria-label={`Dismiss ${apiName} connection warning`}
-            >
-              <X size={12} />
-            </ActionWrapper>
-          </Frame>
-        </motion.div>
-      ))}
     </AnimatePresence>
 
     {status !== 'connected' && (() => {
@@ -148,7 +110,7 @@ const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
             variant="status"
             style={{
               width: '100%',
-              height: '24px',
+              minHeight: '34px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -158,12 +120,10 @@ const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           >
             <ShieldAlert size={14} color={statusColor} />
             <span style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.black, color: statusColor, letterSpacing: TYPE.letterSpacing.caps }}>
-              {missingKeys
-                ? `${humanizeLabel('BROKER_SETUP_REQUIRED: API_KEYS_MISSING')} • ${humanizeLabel('INACTIVE')}`
-                : `${humanizeLabel('SESSION_EXPIRED: HANDSHAKE_INVALID')} • ${humanizeLabel('RECONNECT_REQUIRED')}`}
+              {missingKeys ? 'Connect Upstox to see live prices and your portfolio' : 'Your Upstox login has ended'}
             </span>
             <R95Button size="sm" onClick={() => navigate('/api')}>
-              {missingKeys ? 'Configure API' : 'Reconnect'}
+              {missingKeys ? 'Connect' : 'Reconnect'}
             </R95Button>
           </Frame>
         </div>
@@ -190,8 +150,6 @@ const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
 
 const App: React.FC = () => {
   const { status, apiKey, apiSecret } = useUpstoxStore();
-  const { aisStreamApiKey, nasaApiKey, enabledConnections } = useSettingsStore();
-  const [dismissedApis, setDismissedApis] = useState<string[]>([]);
   const [dismissedNetworkMsg, setDismissedNetworkMsg] = useState(false);
   const [isOnline, setIsOnline] = useState(window.navigator.onLine);
   const navigate = useNavigate();
@@ -211,12 +169,6 @@ const App: React.FC = () => {
     if (isOnline) setDismissedNetworkMsg(false);
   }, [isOnline]);
 
-  const apiFailures = useMemo(() => {
-    const fails: string[] = [];
-    if (enabledConnections.includes('nasa-01') && !nasaApiKey) fails.push('NASA_FIRMS_SCANNER');
-    return fails.filter((f) => !dismissedApis.includes(f));
-  }, [aisStreamApiKey, nasaApiKey, enabledConnections, dismissedApis]);
-
   const [isIdle, setIsIdle] = useState(false);
   const idleTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -226,7 +178,7 @@ const App: React.FC = () => {
 
     idleTimerRef.current = setTimeout(() => {
       setIsIdle(true);
-    }, 30000);
+    }, 15 * 60_000);
   }, []);
 
   useEffect(() => {
@@ -243,67 +195,28 @@ const App: React.FC = () => {
   useKeyboardShortcuts();
   useUpstoxBridge();
 
-  const [model, setModel] = useState<Model>(() => {
-    const savedLayout = localStorage.getItem('opentrader_layout');
-    if (savedLayout) return Model.fromJson(JSON.parse(savedLayout));
-    return Model.fromJson(CASUAL_LAYOUT);
-  });
-
-  const [isTransitioning, setIsTransitioning] = useState(false);
-
-  const loadLayout = useCallback((preset: IJsonModel) => {
-    const layoutEl = document.querySelector('.flexlayout__layout');
-    layoutEl?.classList.add('is-transitioning');
-
-    setIsTransitioning(true);
-    setTimeout(() => {
-      const newModel = Model.fromJson(preset);
-      setModel(newModel);
-      setIsTransitioning(false);
-
-      setTimeout(() => {
-        layoutEl?.classList.remove('is-transitioning');
-      }, 350);
-    }, 200);
-  }, []);
+  const [model] = useState<Model>(loadSavedModel);
 
   useEffect(() => {
+    // Right-click belongs to the terminal's own menus, except where people need copy and paste.
     const handleGlobalContextMenu = (e: MouseEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el?.closest?.('input, textarea, [contenteditable="true"], a') || window.getSelection()?.toString()) return;
       e.preventDefault();
     };
     window.addEventListener('contextmenu', handleGlobalContextMenu);
     return () => window.removeEventListener('contextmenu', handleGlobalContextMenu);
   }, []);
 
+  // One way to open a widget from anywhere: it shows the tab if it's already open, else adds it
+  // to the main panel. Widgets and stores outside the React tree reach it through window.
   useEffect(() => {
-    (window as any).loadLayout = loadLayout;
-    (window as any).addNodeToLayout = (componentId: string, nodeName?: string) => {
-      const targetId = (window as any).activeTabsetId || undefined;
-      model.doAction(
-        Actions.addNode(
-          { type: 'tab', name: nodeName || componentId, component: componentId },
-          targetId,
-          DockLocation.CENTER,
-          -1,
-          true
-        )
-      );
+    const open = (id: string, _name?: string, tabsetId?: string) => {
+      openWidget(model, id, tabsetId);
+      if (window.location.pathname !== '/app') navigate('/app');
     };
-
-    (window as any).replaceTab = (componentId: string, nodeName?: string) => {
-      const activeId = (window as any).activeTabId;
-      if (activeId) {
-        model.doAction(
-          Actions.updateNodeAttributes(activeId, {
-            component: componentId,
-            name: nodeName || componentId,
-          })
-        );
-      } else {
-        (window as any).addNodeToLayout(componentId, nodeName);
-      }
-    };
-  }, [loadLayout, model]);
+    Object.assign(window as any, { flexLayoutModel: model, targetWidget: open, addNodeToLayout: open });
+  }, [model, navigate]);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -322,8 +235,6 @@ const App: React.FC = () => {
                 isOnline={isOnline}
                 dismissedNetworkMsg={dismissedNetworkMsg}
                 setDismissedNetworkMsg={setDismissedNetworkMsg}
-                apiFailures={apiFailures}
-                setDismissedApis={setDismissedApis}
                 navigate={navigate}
                 isTransitioning={false}
                 isIdle={isIdle}
@@ -344,10 +255,8 @@ const App: React.FC = () => {
                 isOnline={isOnline}
                 dismissedNetworkMsg={dismissedNetworkMsg}
                 setDismissedNetworkMsg={setDismissedNetworkMsg}
-                apiFailures={apiFailures}
-                setDismissedApis={setDismissedApis}
                 navigate={navigate}
-                isTransitioning={isTransitioning}
+                isTransitioning={false}
                 isIdle={isIdle}
               >
                 <LayoutManager model={model} />

@@ -22,7 +22,7 @@ export const ApiPage: React.FC<ApiPageProps> = ({ integrated = false }) => {
       }}
     >
       {/* Left: Three.js "Soup" shader panel, dressed as a Win95 viewport window */}
-      <div style={{ width: '45%', flexShrink: 0, position: 'relative', display: 'flex', padding: '10px', boxSizing: 'border-box' }}>
+      <div className="hidden xl:flex" style={{ width: '40%', flexShrink: 0, position: 'relative', padding: '10px', boxSizing: 'border-box' }}>
         <Window shadow style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
           <WindowHeader style={{ flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span>Soup Visualizer.exe</span>

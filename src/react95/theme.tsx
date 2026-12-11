@@ -3,7 +3,7 @@
 // DisplayPropertiesModal.tsx) and persisted in useSettingsStore; it defaults to
 // `original`. See src/react95/themes.ts for the full theme registry.
 import React, { useLayoutEffect } from 'react';
-import { ThemeProvider, createGlobalStyle } from 'styled-components';
+import { StyleSheetManager, ThemeProvider, createGlobalStyle } from 'styled-components';
 import { styleReset } from 'react95';
 import ms_sans_serif from 'react95/dist/fonts/ms_sans_serif.woff2';
 import ms_sans_serif_bold from 'react95/dist/fonts/ms_sans_serif_bold.woff2';
@@ -56,6 +56,9 @@ const GlobalStyle = createGlobalStyle`
   }
 `;
 
+const STYLE_ONLY = new Set(['active', 'primary', 'square', 'shadow', 'show', 'fixed', 'native', 'invert', 'fullWidth', 'noPadding', 'isDisabled', 'isPressed', 'hasIcon', 'hideTrack']);
+const forwardProp = (prop: string, target: unknown) => typeof target !== 'string' || !STYLE_ONLY.has(prop);
+
 export const React95Provider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const themeName = useSettingsStore((s) => s.react95ThemeName);
   const theme = getTheme(themeName);
@@ -67,9 +70,12 @@ export const React95Provider: React.FC<{ children: React.ReactNode }> = ({ child
   }, [theme]);
 
   return (
-    <ThemeProvider theme={theme}>
-      <GlobalStyle />
-      {children}
-    </ThemeProvider>
+    // react95 hands its own props (active, primary…) to DOM elements, which React warns about.
+    <StyleSheetManager shouldForwardProp={forwardProp}>
+      <ThemeProvider theme={theme}>
+        <GlobalStyle />
+        {children}
+      </ThemeProvider>
+    </StyleSheetManager>
   );
 };

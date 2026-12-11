@@ -36,9 +36,9 @@ const TYPE_COLOR: Record<string, string> = {
 };
 
 const TYPE_PREFIX: Record<string, string> = {
-    success: 'EXEC',
-    error:   'ERR',
-    info:    'INFO',
+    success: 'Done',
+    error:   'Problem',
+    info:    'Note',
 };
 
 export const ToastContainer: React.FC = () => {
@@ -47,7 +47,7 @@ export const ToastContainer: React.FC = () => {
     return (
         <div style={{
             position: 'fixed', bottom: '16px', right: '16px',
-            zIndex: 2000, display: 'flex', flexDirection: 'column',
+            zIndex: 10003, display: 'flex', flexDirection: 'column',
             alignItems: 'flex-end', gap: '6px', pointerEvents: 'none',
         }}>
             <AnimatePresence mode="popLayout">
@@ -63,19 +63,18 @@ export const ToastContainer: React.FC = () => {
                     >
                         <Frame variant="window" shadow style={{
                             display: 'flex', alignItems: 'center', gap: '10px',
-                            padding: '6px 10px', minWidth: '280px', boxSizing: 'border-box',
+                            padding: '6px 10px', minWidth: 'min(280px, calc(100vw - 32px))', maxWidth: 'min(420px, calc(100vw - 32px))', boxSizing: 'border-box',
                         }}>
                             <div style={{ alignSelf: 'stretch', width: '4px', flexShrink: 0, background: TYPE_COLOR[toast.type] }} />
                             <span style={{
                                 fontSize: TYPE.size.xs, fontWeight: TYPE.weight.bold,
                                 color: TYPE_COLOR[toast.type], flexShrink: 0,
                             }}>
-                                [{humanizeLabel(TYPE_PREFIX[toast.type])}]
+                                {TYPE_PREFIX[toast.type]}
                             </span>
                             <span style={{
                                 flex: 1, fontSize: TYPE.size.sm,
-                                color: COLOR.text.primary, overflow: 'hidden',
-                                textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                                color: COLOR.text.primary, overflowWrap: 'anywhere',
                             }}>
                                 {humanizeLabel(toast.message)}
                             </span>

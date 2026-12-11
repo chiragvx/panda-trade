@@ -213,6 +213,8 @@ export const KLineChart: React.FC<KLineChartProps> = ({
   const theme = getTheme(themeName);
 
   ensureExternalLineIndicator();
+  const intervalRef = useRef(interval);
+  intervalRef.current = interval;
 
   // ── Initialize chart (once) ────────────────────────────────────────────────
   useEffect(() => {
@@ -228,8 +230,9 @@ export const KLineChart: React.FC<KLineChartProps> = ({
     chart.setFormatter({
       formatDate: ({ dateTimeFormat, timestamp, type }) => {
         const date = new Date(timestamp);
-        if (type === 'xAxis' && !interval.includes('minute')) {
-          return new Intl.DateTimeFormat('en-IN', { timeZone: MARKET_TIMEZONE, day: '2-digit', month: 'short' }).format(date);
+        // Daily and longer candles have no time of day worth showing, and need the year.
+        if (!intervalRef.current.includes('minute')) {
+          return new Intl.DateTimeFormat('en-IN', { timeZone: MARKET_TIMEZONE, day: '2-digit', month: 'short', year: '2-digit' }).format(date);
         }
         return dateTimeFormat.format(date);
       },
@@ -347,12 +350,12 @@ export const KLineChart: React.FC<KLineChartProps> = ({
     e.preventDefault();
     openContextMenu(e.clientX, e.clientY, [
       {
-        label: `COPY PRICE ${lastPriceUnderCursor?.toFixed(2) ?? ''}`,
+        label: `Copy price ${lastPriceUnderCursor?.toFixed(2) ?? ''}`,
         icon: <Copy size={14} />,
         onClick: () => { if (lastPriceUnderCursor) navigator.clipboard.writeText(lastPriceUnderCursor.toFixed(2)); },
       },
       {
-        label: 'RESET SCALE',
+        label: 'Back to latest',
         onClick: () => chartRef.current?.scrollToRealTime(),
       },
     ]);

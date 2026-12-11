@@ -11,7 +11,7 @@ interface WidgetSymbolSearchProps {
     placeholder?: string;
 }
 
-export const WidgetSymbolSearch: React.FC<WidgetSymbolSearchProps> = ({ onSelect, placeholder = "SEARCH..." }) => {
+export const WidgetSymbolSearch: React.FC<WidgetSymbolSearchProps> = ({ onSelect, placeholder = "Search" }) => {
     const { accessToken } = useUpstoxStore();
     const [query, setQuery] = useState('');
     const [results, setResults] = useState<UpstoxSearchResult[]>([]);
@@ -19,9 +19,13 @@ export const WidgetSymbolSearch: React.FC<WidgetSymbolSearchProps> = ({ onSelect
     const [isSearching, setIsSearching] = useState(false);
 
     useEffect(() => {
-        if (!query.trim() || !accessToken || query.length < 2) {
+        if (query.trim().length < 2) {
             setResults([]);
             setIsOpen(false);
+            return;
+        }
+        if (!accessToken) {
+            setIsOpen(true);
             return;
         }
 
@@ -30,7 +34,7 @@ export const WidgetSymbolSearch: React.FC<WidgetSymbolSearchProps> = ({ onSelect
             try {
                 const hits = await upstoxSearch.searchSymbols(accessToken, query);
                 setResults(hits);
-                setIsOpen(hits.length > 0);
+                setIsOpen(true);
             } catch (err) {
                 console.error('Search error:', err);
             } finally {
@@ -53,7 +57,12 @@ export const WidgetSymbolSearch: React.FC<WidgetSymbolSearchProps> = ({ onSelect
                     fullWidth
                     value={query}
                     onChange={e => setQuery(e.target.value)}
-                    onFocus={() => setIsOpen(results.length > 0)}
+                    onFocus={() => setIsOpen(query.trim().length >= 2)}
+                    onBlur={() => setTimeout(() => setIsOpen(false), 150)}
+                    onKeyDown={e => {
+                        if (e.key === 'Escape') { setQuery(''); e.currentTarget.blur(); }
+                        if (e.key === 'Enter' && results[0]) { onSelect(results[0]); setQuery(''); setIsOpen(false); }
+                    }}
                     placeholder={placeholder}
                 />
                 {query && (
@@ -81,13 +90,14 @@ export const WidgetSymbolSearch: React.FC<WidgetSymbolSearchProps> = ({ onSelect
                     >
                         {results.length === 0 ? (
                             <Frame variant="window" shadow style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '60px' }}>
-                                <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.bold }}>No results found...</span>
+                                <span style={{ fontSize: TYPE.size.xs, color: COLOR.text.muted, fontWeight: TYPE.weight.bold }}>{!accessToken ? 'Connect Upstox to search' : isSearching ? 'Searching…' : 'Nothing found'}</span>
                             </Frame>
                         ) : (
                             <MenuList fullWidth shadow>
                                 {results.map((res) => (
                                     <MenuListItem
                                         key={res.instrumentKey}
+                                        onMouseDown={(e: React.MouseEvent) => e.preventDefault()}
                                         onClick={() => {
                                             onSelect(res);
                                             setQuery('');
@@ -97,7 +107,7 @@ export const WidgetSymbolSearch: React.FC<WidgetSymbolSearchProps> = ({ onSelect
                                     >
                                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
                                             <span style={{ fontSize: TYPE.size.xs, fontWeight: TYPE.weight.bold, color: 'inherit' }}>{res.ticker}</span>
-                                            <span style={{ fontSize: TYPE.size.xs, color: 'inherit', opacity: 0.8 }}>{res.exchange}</span>
+                                            <span style={{ fontSize: TYPE.size.xs, color: 'inherit', opacity: 0.8 }}>{res.name !== res.ticker ? `${res.name} · ` : ''}{res.exchange}</span>
                                         </div>
                                     </MenuListItem>
                                 ))}

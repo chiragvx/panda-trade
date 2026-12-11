@@ -15,8 +15,8 @@ interface BadgeProps {
 // the theme (hard rule: never override a react95 component's own border/background) —
 // only the label color is tinted per semantic variant.
 const VARIANT_TEXT_COLOR: Record<BadgeVariant, string> = {
-  'exchange-nse':      '#1d4ed8',
-  'exchange-bse':      '#a15c00',
+  'exchange-nse':      COLOR.semantic.info,
+  'exchange-bse':      COLOR.semantic.warning,
   'status-live':       COLOR.semantic.up,
   'status-closed':     COLOR.text.muted,
   'status-pending':    COLOR.semantic.warning,

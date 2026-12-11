@@ -9,6 +9,7 @@ import { COLOR, LAYOUT, MetricWrapper, StatusWrapper, Text, TYPE, Z } from '../.
 import { Change } from '../../ds/components/Change';
 import { Clock3, Map as MapIcon, MonitorCog, MoreHorizontal, Plus, RotateCcw, Save, Settings, ShieldAlert } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useToastStore } from '../ToastContainer';
 import logoSvg from '../../../svg/Pandatrade.svg';
 import { useContextMenuStore } from '../../store/useContextMenuStore';
 import { useDisplayPropertiesStore } from '../../store/useDisplayPropertiesStore';
@@ -67,6 +68,7 @@ export const TopBar: React.FC<TopBarProps> = ({ model }) => {
     [prices]
   );
 
+  const connected = status === 'connected';
   const margin = Number(funds?.available_margin ?? 0);
   const totalPnl = positions.reduce((sum: number, p: any) => sum + (Number(p.pnl) || 0), 0);
   const openCount = positions.filter((p: any) => Number(p.quantity) !== 0).length;
@@ -111,7 +113,7 @@ export const TopBar: React.FC<TopBarProps> = ({ model }) => {
             onDragStart={() => controls.stop()}
             onDragEnd={() => {
               controls.start({
-                x: ['-33.33%'],
+                x: ['0%', '-33.33%'],
                 transition: { repeat: Infinity, repeatType: 'loop', duration: 35, ease: 'linear' },
               });
             }}
@@ -129,7 +131,7 @@ export const TopBar: React.FC<TopBarProps> = ({ model }) => {
                 onClick={() => {
                   const meta = Object.values(instrumentMeta).find((m) => m.ticker === item.sym) || {
                     ticker: item.sym,
-                    exchange: item.sym.includes('NIFTY') ? 'NSE' : 'MCX',
+                    exchange: 'NSE',
                     name: item.sym,
                   };
                   setSelectedSymbol({
@@ -153,9 +155,9 @@ export const TopBar: React.FC<TopBarProps> = ({ model }) => {
                   {item.sym}
                 </span>
                 <Text size="xs" color="primary" weight="bold">
-                  {item.price.toFixed(2)}
+                  {item.price > 0 ? item.price.toFixed(2) : '—'}
                 </Text>
-                <Change value={item.pct} format="percent" size="xs" weight="bold" />
+                {item.price > 0 && <Change value={item.pct} format="percent" size="xs" weight="bold" />}
               </div>
             ))}
           </motion.div>
@@ -214,8 +216,8 @@ export const TopBar: React.FC<TopBarProps> = ({ model }) => {
             bare
             label="P&L"
             value={
-              <span style={{ color: totalPnl >= 0 ? COLOR.semantic.up : COLOR.semantic.down }}>
-                {pnlFormatted}
+              <span style={{ color: !connected ? COLOR.text.muted : totalPnl >= 0 ? COLOR.semantic.up : COLOR.semantic.down }}>
+                {connected ? pnlFormatted : '—'}
               </span>
             }
           />
@@ -223,7 +225,7 @@ export const TopBar: React.FC<TopBarProps> = ({ model }) => {
           <Separator orientation="vertical" size={24} />
 
           {/* Open */}
-          <MetricWrapper bare label="Open" value={String(openCount)} />
+          <MetricWrapper bare label="Open" value={connected ? String(openCount) : '—'} />
 
           <Separator orientation="vertical" size={24} />
 
@@ -233,7 +235,7 @@ export const TopBar: React.FC<TopBarProps> = ({ model }) => {
               Funds
             </span>
             <span style={{ fontFamily: TYPE.family.mono, fontSize: TYPE.size.xs, fontWeight: TYPE.weight.bold, color: COLOR.text.primary }}>
-              ₹{margin.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+              {funds ? `₹${margin.toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—'}
             </span>
             <R95Tooltip text="Add funds" position="bottom">
               <Button
@@ -283,12 +285,12 @@ export const TopBar: React.FC<TopBarProps> = ({ model }) => {
 
         {/* System controls */}
         <div style={{ ...railSection, padding: '0 8px' }}>
-          <R95Tooltip text="System controls" position="bottom">
+          <R95Tooltip text="Menu" position="bottom">
             <Button
               variant="thin"
               size="sm"
               square
-              aria-label="System controls"
+              aria-label="Menu"
               onClick={(e) => {
                 const rect = e.currentTarget.getBoundingClientRect();
                 useContextMenuStore.getState().openContextMenu(rect.left - 120, rect.bottom + 4, [
@@ -303,7 +305,7 @@ export const TopBar: React.FC<TopBarProps> = ({ model }) => {
                     onClick: () => useDisplayPropertiesStore.getState().open(),
                   },
                   {
-                    label: 'Reset viewport',
+                    label: 'Reset layout',
                     icon: <RotateCcw size={14} />,
                     onClick: () => {
                       localStorage.removeItem('opentrader_layout');
@@ -315,6 +317,7 @@ export const TopBar: React.FC<TopBarProps> = ({ model }) => {
                     icon: <Save size={14} />,
                     onClick: () => {
                       localStorage.setItem('opentrader_layout', JSON.stringify(model.toJson()));
+                      useToastStore.getState().addToast('Layout saved', 'success');
                     },
                   },
                 ]);
