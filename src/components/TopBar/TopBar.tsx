@@ -85,7 +85,7 @@ export const TopBar: React.FC<TopBarProps> = ({ model }) => {
 
   return (
     <AppBar position="static" style={{ height: LAYOUT.topbarH, flexShrink: 0, zIndex: Z.topbar, userSelect: 'none' }}>
-      <R95Toolbar noPadding style={{ height: '100%', width: '100%' }}>
+      <R95Toolbar noPadding className="tb-bar" style={{ height: '100%', width: '100%' }}>
 
         {/* Brand */}
         <div className="tb-brand" style={{ ...railSection, padding: '0 12px' }}>
